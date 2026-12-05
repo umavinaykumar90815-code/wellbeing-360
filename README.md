@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Wellbeing 360
 
-## Getting Started
+## Database setup
 
-First, run the development server:
+Set `DATABASE_URL` in the ignored `.env` file to your PostgreSQL connection string, then run:
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```powershell
+npm run db:migrate -- --name init
+npm run db:generate
+npm run db:seed
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The seed creates these demo accounts (password: `Pilot@2026`):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- `student@klu.edu.in`
+- `operator@klu.edu.in`
+- `reviewer@klu.edu.in`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+It also creates 15 synthetic students, five activity sessions, training steps, and the Tele-MANAS and emergency contacts. Morning Yoga is seeded at capacity with one student waitlisted. Training content is general, non-clinical educational material; stop if you feel pain, dizziness, or unusual discomfort.
 
-## Learn More
+## Pilot workflows
 
-To learn more about Next.js, take a look at the following resources:
+- Confirmed students can show a venue pass with a 60-second HMAC check-in PIN; operators verify the selected pseudonymous token and PIN, with a one-bucket grace window.
+- Confirmed activities can be downloaded as RFC 5545 calendar files with a 15-minute reminder.
+- Guided training offers optional browser speech guidance and private completion, active-day, and streak summaries. No leaderboard is exposed.
+- Operators can copy an anonymized shift handover. Reviewers can export category turnout and barrier summaries; small cohorts are suppressed or grouped under the `n >= 5` privacy threshold.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Run the app
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```powershell
+npm run dev
+```
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Open [http://localhost:3000](http://localhost:3000) to use the pilot platform.

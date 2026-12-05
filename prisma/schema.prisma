@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  OPERATOR
+  REVIEWER
+  ADMIN
+}
+
+enum ActivityCategory {
+  YOGA
+  MOVE_30
+  WALK
+  SPORTS
+}
+
+enum RegistrationStatus {
+  CONFIRMED
+  WAITLISTED
+  CANCELLED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+}
+
+enum TrainingTier {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum BarrierCode {
+  TIME
+  LOCATION
+  COST
+  ACCESSIBILITY
+  SCHEDULING
+  FACILITIES
+  OTHER
+}
+
+enum ResourceCategory {
+  HELPLINE
+  EMERGENCY
+  CAMPUS_SUPPORT
+}
+
+model User {
+  id                  String               @id @default(cuid())
+  email               String               @unique
+  fullName            String
+  passwordHash        String
+  role                Role
+  pseudonymToken      String?              @unique
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  registrations       Registration[]
+  attendanceRecords   AttendanceRecord[]   @relation("StudentAttendance")
+  attendanceMarked    AttendanceRecord[]   @relation("AttendanceMarker")
+  trainingCompletions TrainingCompletion[]
+  sessionsCreated     ActivitySession[]    @relation("SessionCreator")
+  sessions            Session[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model ActivitySession {
+  id              String             @id @default(cuid())
+  slug            String             @unique
+  title           String
+  description     String
+  category        ActivityCategory
+  startsAt        DateTime
+  durationMinutes Int
+  capacity        Int
+  location        String
+  createdById     String
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  createdBy       User               @relation("SessionCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  registrations   Registration[]
+  attendance      AttendanceRecord[]
+  feedback        Feedback[]
+
+  @@index([startsAt, category])
+}
+
+model Registration {
+  id                String             @id @default(cuid())
+  userId            String
+  activitySessionId String
+  status            RegistrationStatus
+  waitlistPosition  Int?
+  registeredAt      DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activitySession   ActivitySession    @relation(fields: [activitySessionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, activitySessionId])
+  @@unique([activitySessionId, waitlistPosition])
+  @@index([activitySessionId, status, waitlistPosition])
+}
+
+model AttendanceRecord {
+  id                String           @id @default(cuid())
+  userId            String
+  activitySessionId String
+  status            AttendanceStatus
+  markedById        String?
+  markedAt          DateTime         @default(now())
+  user              User             @relation("StudentAttendance", fields: [userId], references: [id], onDelete: Cascade)
+  activitySession   ActivitySession  @relation(fields: [activitySessionId], references: [id], onDelete: Cascade)
+  markedBy          User?            @relation("AttendanceMarker", fields: [markedById], references: [id], onDelete: SetNull)
+
+  @@unique([userId, activitySessionId])
+  @@index([activitySessionId, status])
+}
+
+model TrainingStep {
+  id              String       @id @default(cuid())
+  tier            TrainingTier
+  position        Int
+  title           String
+  description     String
+  durationMinutes Int
+  isWarmup        Boolean      @default(false)
+  isMandatory     Boolean      @default(false)
+  sourceNote      String
+  safetyNote      String
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([tier, position])
+  @@index([tier, position])
+}
+
+model TrainingCompletion {
+  id              String       @id @default(cuid())
+  userId          String
+  tier            TrainingTier
+  completedAt     DateTime     @default(now())
+  durationMinutes Int
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, tier, completedAt])
+}
+
+model Feedback {
+  id                String          @id @default(cuid())
+  activitySessionId String
+  rating            Int
+  barrierCode       BarrierCode?
+  submittedAt       DateTime        @default(now())
+  activitySession   ActivitySession @relation(fields: [activitySessionId], references: [id], onDelete: Cascade)
+
+  @@index([activitySessionId, submittedAt])
+  @@index([barrierCode])
+}
+
+model ResourceContact {
+  id           String           @id @default(cuid())
+  slug         String           @unique
+  name         String
+  category     ResourceCategory
+  phoneNumber  String
+  description  String
+  url          String?
+  displayOrder Int              @default(0)
+  isActive     Boolean          @default(true)
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@index([isActive, displayOrder])
+}
