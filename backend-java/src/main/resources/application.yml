@@ -1,0 +1,32 @@
+server:
+  port: 8080
+  error:
+    include-message: never
+    include-stacktrace: never
+
+spring:
+  application:
+    name: wellbeing360-backend
+  datasource:
+    url: ${DATABASE_URL:}
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+      naming:
+        physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+    open-in-view: false
+    properties:
+      hibernate:
+        globally_quoted_identifiers: true
+        format_sql: false
+        jdbc:
+          time_zone: UTC
+wellbeing:
+  auth-secret: ${AUTH_SECRET:}
+  frontend-url: ${FRONTEND_URL:}
+  cookie-name: wellbeing360_session
+  session-duration-seconds: 604800
+  environment: ${NODE_ENV:}

@@ -41,3 +41,19 @@ yarn-error.log*
 next-env.d.ts
 
 /app/generated/prisma
+
+# Java and Python backends
+backend-java/target/
+__pycache__/
+*.py[cod]
+backend-python/.venv/
+
+# 3-Tier Monorepo Exclusions
+**/.env
+**/.env.*
+!**/.env.example
+backend-python/.venv/
+backend-python/**/__pycache__/
+backend-java/target/
+frontend/node_modules/
+frontend/dist/
