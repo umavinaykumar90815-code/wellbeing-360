@@ -33,6 +33,80 @@ interface AuditLog {
   createdAt: string;
 }
 
+interface ActivitySession {
+  id: string;
+  title: string;
+  category: string;
+  startsAt: string;
+  location: string;
+  createdAt: string;
+}
+
+interface ActivityUser {
+  id: string;
+  fullName: string;
+  email: string;
+}
+
+interface UserActivityDetails {
+  user: AdminUser & { updatedAt: string };
+  activity: {
+    registrations: Array<{
+      id: string;
+      status: string;
+      waitlistPosition: number | null;
+      registeredAt: string;
+      updatedAt: string;
+      activitySession: ActivitySession;
+    }>;
+    checkIns: Array<{
+      id: string;
+      status: string;
+      markedAt: string;
+      user: ActivityUser;
+      markedBy: ActivityUser | null;
+      activitySession: ActivitySession;
+    }>;
+    checkInsMarked: Array<{
+      id: string;
+      status: string;
+      markedAt: string;
+      user: ActivityUser;
+      markedBy: ActivityUser | null;
+      activitySession: ActivitySession;
+    }>;
+    trainingCompletions: Array<{
+      id: string;
+      tier: string;
+      completedAt: string;
+      durationMinutes: number;
+    }>;
+    sessionsCreated: Array<ActivitySession>;
+    auditLogs: Array<
+      AuditLog & { performedByUser: boolean; targetedUser: boolean }
+    >;
+  };
+  summary: {
+    registrationCount: number;
+    checkInCount: number;
+    checkInsMarkedCount: number;
+    checkInsPresentCount: number;
+    checkInsAbsentCount: number;
+    trainingCompletionCount: number;
+    sessionsCreatedCount: number;
+    auditLogCount: number;
+    auditLogsPerformedCount: number;
+    auditLogsTargetedCount: number;
+  };
+}
+
+interface ActivityTimelineEntry {
+  id: string;
+  occurredAt: string;
+  title: string;
+  description: string;
+}
+
 const filters: UserFilter[] = [
   "All",
   "Students",
@@ -58,6 +132,11 @@ export default function AdminPage() {
   const [role, setRole] = useState<"OPERATOR" | "REVIEWER">("OPERATOR");
   const [resetTarget, setResetTarget] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState("");
+  const [activityTarget, setActivityTarget] = useState<AdminUser | null>(null);
+  const [activityDetails, setActivityDetails] =
+    useState<UserActivityDetails | null>(null);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityError, setActivityError] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -112,6 +191,77 @@ export default function AdminPage() {
       );
     });
   }, [filter, search, users]);
+
+  const activityTimeline = useMemo<ActivityTimelineEntry[]>(() => {
+    if (!activityDetails) return [];
+
+    const { activity, user } = activityDetails;
+    return [
+      ...activity.registrations.map((record) => ({
+        id: `registration-${record.id}`,
+        occurredAt: record.registeredAt,
+        title: `Session registration · ${record.status}`,
+        description: `${record.activitySession.title} · ${record.activitySession.category} · ${record.activitySession.location}`,
+      })),
+      ...activity.checkIns.map((record) => ({
+        id: `check-in-${record.id}`,
+        occurredAt: record.markedAt,
+        title: `Check-in · ${record.status}`,
+        description: `${record.activitySession.title} · Marked by ${record.markedBy?.fullName ?? "Unknown"}`,
+      })),
+      ...activity.checkInsMarked
+        .filter((record) => record.user.id !== user.id)
+        .map((record) => ({
+          id: `check-in-marked-${record.id}`,
+          occurredAt: record.markedAt,
+          title: `Check-in recorded · ${record.status}`,
+          description: `${record.user.fullName} · ${record.activitySession.title}`,
+        })),
+      ...activity.trainingCompletions.map((record) => ({
+        id: `training-${record.id}`,
+        occurredAt: record.completedAt,
+        title: `Wellness training · ${record.tier}`,
+        description: `${record.durationMinutes} minutes completed`,
+      })),
+      ...activity.sessionsCreated.map((session) => ({
+        id: `session-created-${session.id}`,
+        occurredAt: session.createdAt,
+        title: `Session created · ${session.title}`,
+        description: `${session.category} · ${session.location}`,
+      })),
+      ...activity.auditLogs.map((log) => ({
+        id: `audit-${log.id}`,
+        occurredAt: log.createdAt,
+        title: `Governance · ${log.action.replaceAll("_", " ")}`,
+        description: `${log.performedByUser ? "Performed by user" : ""}${log.performedByUser && log.targetedUser ? " and " : ""}${log.targetedUser ? "targeting user" : ""} · ${log.targetEmail} · ${log.details}`,
+      })),
+    ].sort(
+      (left, right) =>
+        new Date(right.occurredAt).getTime() -
+        new Date(left.occurredAt).getTime(),
+    );
+  }, [activityDetails]);
+
+  async function openActivity(user: AdminUser) {
+    setActivityTarget(user);
+    setActivityDetails(null);
+    setActivityError("");
+    setActivityLoading(true);
+    try {
+      const details = await javaFetch<UserActivityDetails>(
+        `/api/admin/users/${encodeURIComponent(user.id)}/activity`,
+      );
+      setActivityDetails(details);
+    } catch (requestError) {
+      setActivityError(
+        requestError instanceof Error
+          ? requestError.message
+          : "Unable to load this user's activity.",
+      );
+    } finally {
+      setActivityLoading(false);
+    }
+  }
 
   async function provision(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -405,7 +555,16 @@ export default function AdminPage() {
                       <td className="whitespace-nowrap px-5 py-4 text-slate-500">
                         {new Date(user.createdAt).toLocaleDateString()}
                       </td>
-                      <td className="min-w-60 px-5 py-4">
+                      <td className="min-w-64 px-5 py-4">
+                        <div className="space-y-2">
+                          <button
+                            type="button"
+                            disabled={activityLoading}
+                            onClick={() => void openActivity(user)}
+                            className="rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50"
+                          >
+                            View Activity &amp; Info
+                          </button>
                         {user.role === "ADMIN" ? (
                           <span className="text-xs text-slate-400">
                             Protected admin account
@@ -469,6 +628,7 @@ export default function AdminPage() {
                             )}
                           </div>
                         )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -520,6 +680,174 @@ export default function AdminPage() {
               )}
             </div>
           </section>
+
+          {activityTarget && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) {
+                  setActivityTarget(null);
+                }
+              }}
+            >
+              <section
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="user-activity-title"
+                className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
+              >
+                <header className="flex items-start justify-between border-b border-slate-200 p-5 sm:p-7">
+                  <div>
+                    <h2
+                      id="user-activity-title"
+                      className="text-xl font-semibold text-slate-950"
+                    >
+                      View Activity &amp; Info
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500">
+                      {activityDetails?.user.fullName ?? activityTarget.fullName}
+                      {" · "}
+                      {activityDetails?.user.email ?? activityTarget.email}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Close user activity"
+                    onClick={() => setActivityTarget(null)}
+                    className="rounded-lg px-3 py-1 text-2xl leading-none text-slate-500 hover:bg-slate-100"
+                  >
+                    ×
+                  </button>
+                </header>
+
+                <div className="overflow-y-auto p-5 sm:p-7">
+                  {activityLoading && (
+                    <p className="py-8 text-center text-sm text-slate-500">
+                      Loading account activity…
+                    </p>
+                  )}
+                  {activityError && (
+                    <p
+                      role="alert"
+                      className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"
+                    >
+                      {activityError}
+                    </p>
+                  )}
+                  {activityDetails && (
+                    <>
+                      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {[
+                          ["ID", activityDetails.user.id],
+                          ["Email", activityDetails.user.email],
+                          ["Role", roleLabel(activityDetails.user.role)],
+                          ["Pseudonym ID", activityDetails.user.pseudonymId ?? "—"],
+                          ["Status", activityDetails.user.active ? "Active" : "Suspended"],
+                          [
+                            "Created",
+                            new Date(activityDetails.user.createdAt).toLocaleString(),
+                          ],
+                          [
+                            "Updated",
+                            new Date(activityDetails.user.updatedAt).toLocaleString(),
+                          ],
+                        ].map(([label, value]) => (
+                          <div
+                            key={label}
+                            className="rounded-xl bg-slate-50 p-3"
+                          >
+                            <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                              {label}
+                            </dt>
+                            <dd className="mt-1 break-all text-sm text-slate-900">
+                              {value}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+
+                      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                        {[
+                          {
+                            label: "Registrations",
+                            value: activityDetails.summary.registrationCount,
+                          },
+                          {
+                            label: "Check-ins",
+                            value: activityDetails.summary.checkInCount,
+                            detail: `${activityDetails.summary.checkInsPresentCount} present · ${activityDetails.summary.checkInsAbsentCount} absent`,
+                          },
+                          {
+                            label: "Check-ins marked",
+                            value: activityDetails.summary.checkInsMarkedCount,
+                          },
+                          {
+                            label: "Training logs",
+                            value: activityDetails.summary.trainingCompletionCount,
+                          },
+                          {
+                            label: "Sessions created",
+                            value: activityDetails.summary.sessionsCreatedCount,
+                          },
+                          {
+                            label: "Audit logs",
+                            value: activityDetails.summary.auditLogCount,
+                            detail: `${activityDetails.summary.auditLogsPerformedCount} performed · ${activityDetails.summary.auditLogsTargetedCount} targeting`,
+                          },
+                        ].map(({ label, value, detail }) => (
+                          <div
+                            key={label}
+                            className="rounded-xl border border-slate-200 p-3"
+                          >
+                            <p className="text-xs text-slate-500">{label}</p>
+                            <p className="mt-1 text-xl font-semibold text-slate-950">
+                              {value}
+                            </p>
+                            {detail && (
+                              <p className="mt-1 text-xs text-slate-500">
+                                {detail}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="mt-7">
+                        <h3 className="text-base font-semibold text-slate-950">
+                          Chronological Activity
+                        </h3>
+                        <div className="mt-3 divide-y divide-slate-100">
+                          {activityTimeline.map((entry) => (
+                            <article
+                              key={entry.id}
+                              className="grid gap-1 py-4 sm:grid-cols-[180px_1fr]"
+                            >
+                              <time className="text-xs text-slate-500">
+                                {new Date(entry.occurredAt).toLocaleString()}
+                              </time>
+                              <div>
+                                <p className="text-sm font-semibold text-slate-900">
+                                  {entry.title}
+                                </p>
+                                <p className="mt-1 text-sm text-slate-600">
+                                  {entry.description}
+                                </p>
+                              </div>
+                            </article>
+                          ))}
+                          {activityTimeline.length === 0 && (
+                            <p className="py-8 text-center text-sm text-slate-500">
+                              No activity records found for this account.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </section>
+            </div>
+          )}
         </>
       )}
     </main>

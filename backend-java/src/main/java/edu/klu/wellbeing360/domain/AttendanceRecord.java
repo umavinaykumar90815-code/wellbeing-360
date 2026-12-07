@@ -41,8 +41,12 @@ public class AttendanceRecord {
         this.markedAt = markedAt;
     }
 
+    public String getId() { return id; }
     public String getUserId() { return userId; }
+    public String getActivitySessionId() { return activitySessionId; }
     public AttendanceStatus getStatus() { return status; }
+    public String getMarkedById() { return markedById; }
+    public LocalDateTime getMarkedAt() { return markedAt; }
 
     public void mark(AttendanceStatus status, String marker, LocalDateTime at) {
         this.status = status;

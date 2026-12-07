@@ -4,6 +4,7 @@ import edu.klu.wellbeing360.domain.AdminAuditLog;
 import edu.klu.wellbeing360.domain.Role;
 import edu.klu.wellbeing360.domain.User;
 import edu.klu.wellbeing360.service.AdminAccountService;
+import edu.klu.wellbeing360.service.AdminActivityService;
 import edu.klu.wellbeing360.service.SessionTokenService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -30,10 +31,13 @@ import org.springframework.http.HttpStatus;
 public class AdminController {
     private final SessionTokenService tokens;
     private final AdminAccountService accounts;
+    private final AdminActivityService activity;
 
-    public AdminController(SessionTokenService tokens, AdminAccountService accounts) {
+    public AdminController(SessionTokenService tokens, AdminAccountService accounts,
+                           AdminActivityService activity) {
         this.tokens = tokens;
         this.accounts = accounts;
+        this.activity = activity;
     }
 
     @GetMapping("/users")
@@ -57,6 +61,13 @@ public class AdminController {
                 "activeUsers", activeUsers,
                 "suspendedUsers", users.size() - activeUsers));
         return result;
+    }
+
+    @GetMapping("/users/{userId}/activity")
+    public Map<String, Object> userActivity(@PathVariable String userId,
+                                            HttpServletRequest request) {
+        tokens.requireRole(request, Role.ADMIN);
+        return activity.userActivity(userId);
     }
 
     @PostMapping("/users")

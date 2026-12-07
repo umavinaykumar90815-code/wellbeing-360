@@ -6,4 +6,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface AdminAuditLogRepository extends JpaRepository<AdminAuditLog, String> {
     List<AdminAuditLog> findTop50ByOrderByCreatedAtDesc();
+    List<AdminAuditLog> findAllByTargetEmailOrAdminEmailOrderByCreatedAtDesc(
+            String targetEmail, String adminEmail);
 }

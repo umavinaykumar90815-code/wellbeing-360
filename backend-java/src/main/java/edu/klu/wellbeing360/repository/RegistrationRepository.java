@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface RegistrationRepository extends JpaRepository<Registration, String> {
     Optional<Registration> findByUserIdAndActivitySessionId(String userId, String sessionId);
+    List<Registration> findAllByUserIdOrderByRegisteredAtDesc(String userId);
     List<Registration> findAllByActivitySessionId(String sessionId);
     List<Registration> findAllByActivitySessionIdAndStatusOrderByRegisteredAtAsc(
             String sessionId, RegistrationStatus status);

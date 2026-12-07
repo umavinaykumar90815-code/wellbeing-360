@@ -61,6 +61,7 @@ public class ActivitySession {
     }
 
     public String getId() { return id; }
+    public String getSlug() { return slug; }
     public String getTitle() { return title; }
     public String getDescription() { return description; }
     public ActivityCategory getCategory() { return category; }
@@ -68,4 +69,7 @@ public class ActivitySession {
     public int getDurationMinutes() { return durationMinutes; }
     public int getCapacity() { return capacity; }
     public String getLocation() { return location; }
+    public String getCreatedById() { return createdById; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
 }

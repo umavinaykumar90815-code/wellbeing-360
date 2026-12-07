@@ -50,6 +50,7 @@ public class Registration {
     public RegistrationStatus getStatus() { return status; }
     public Integer getWaitlistPosition() { return waitlistPosition; }
     public LocalDateTime getRegisteredAt() { return registeredAt; }
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setStatus(RegistrationStatus status) { this.status = status; }
     public void setWaitlistPosition(Integer waitlistPosition) { this.waitlistPosition = waitlistPosition; }
     public void setRegisteredAt(LocalDateTime registeredAt) { this.registeredAt = registeredAt; }

@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ActivitySessionRepository extends JpaRepository<ActivitySession, String> {
+    List<ActivitySession> findAllByCreatedByIdOrderByStartsAtDesc(String createdById);
     List<ActivitySession> findAllByOrderByStartsAtAsc();
     List<ActivitySession> findAllByCategoryOrderByStartsAtAsc(ActivityCategory category);
 
