@@ -28,6 +28,8 @@ public class User {
     private Role role;
     @Column(name = "\"pseudonymToken\"", columnDefinition = "text", unique = true)
     private String pseudonymToken;
+    @Column(nullable = false)
+    private boolean active = true;
     @Column(name = "\"createdAt\"", nullable = false)
     private LocalDateTime createdAt;
     @Column(name = "\"updatedAt\"", nullable = false)
@@ -52,4 +54,11 @@ public class User {
     public String getPasswordHash() { return passwordHash; }
     public Role getRole() { return role; }
     public String getPseudonymToken() { return pseudonymToken; }
+    public boolean isActive() { return active; }
+    public LocalDateTime getCreatedAt() { return createdAt; }
+    public LocalDateTime getUpdatedAt() { return updatedAt; }
+    public void setRole(Role role) { this.role = role; }
+    public void setActive(boolean active) { this.active = active; }
+    public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
 }

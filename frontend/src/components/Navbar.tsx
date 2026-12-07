@@ -41,9 +41,9 @@ const navigationByRole: Record<
   ],
   ADMIN: [
     {
-      label: "Aggregate Dashboard",
-      href: "/reviewer",
-      icon: LayoutDashboard,
+      label: "Admin Gateway",
+      href: "/admin",
+      icon: ShieldCheck,
     },
   ],
 };

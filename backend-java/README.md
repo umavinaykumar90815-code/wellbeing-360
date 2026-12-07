@@ -23,3 +23,30 @@ accepted. Use `FRONTEND_URL` for one or more comma-separated CORS origins.
 student account, and returns the same user and token fields as login. Email is
 trimmed and lowercased, and passwords must contain at least eight characters.
 An existing email returns `409` with an explanatory `message`.
+
+Public registration rejects unknown fields such as `role`; registered accounts
+are always students. The startup seeder provisions one administrator using
+`ADMIN_EMAIL` and `ADMIN_PASSWORD` (development defaults:
+`admin@wellbeing360.local` / `Wellbeing360!ChangeMe`). Set a unique
+`ADMIN_PASSWORD` before production; startup refuses the default in production.
+Admin-only APIs are `GET /api/admin/users`,
+`POST /api/admin/users` (provision an operator or reviewer),
+`PATCH /api/admin/users/{id}/status` (accepts `active` and optionally `role`),
+`POST /api/admin/users/{id}/reset-password`, and `GET /api/admin/audit-logs`.
+`PATCH` is enabled for configured CORS origins. Administrator role assignment
+and editing administrator accounts are prohibited through the API. Account
+suspension immediately blocks login and protected requests with HTTP 403.
+
+Student password recovery uses `POST /api/auth/forgot-password` with an email
+and returns the one-time `resetToken` plus `expiresInMinutes` for the
+verification-code flow. `POST /api/auth/reset-password` accepts `email`,
+`resetToken`, and `newPassword`. Tokens are returned with `Cache-Control:
+no-store`, stored only as SHA-256 hashes (hex, compatible with Prisma), expire
+after 15 minutes, and cannot be reused. Optional email delivery can be enabled
+with Spring Mail (`SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`,
+`SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` and related `spring.mail.*`
+settings) and `PASSWORD_RESET_URL`.
+
+The Java mappings expect the database migration to add `"User"."active"` and
+the quoted `"AdminAuditLog"` and `"PasswordResetToken"` tables. Hibernate only
+validates this schema; the Java backend does not create or migrate those tables.

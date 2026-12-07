@@ -27,6 +27,9 @@ spring:
 wellbeing:
   auth-secret: ${AUTH_SECRET:}
   frontend-url: ${FRONTEND_URL:}
+  password-reset-url: ${PASSWORD_RESET_URL:}
+  admin-email: ${ADMIN_EMAIL:admin@wellbeing360.local}
+  admin-password: ${ADMIN_PASSWORD:Wellbeing360!ChangeMe}
   cookie-name: wellbeing360_session
   session-duration-seconds: 604800
   environment: ${NODE_ENV:}

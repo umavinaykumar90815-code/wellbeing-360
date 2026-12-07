@@ -3,6 +3,7 @@ package edu.klu.wellbeing360.api;
 import edu.klu.wellbeing360.domain.User;
 import edu.klu.wellbeing360.repository.UserRepository;
 import edu.klu.wellbeing360.domain.Role;
+import edu.klu.wellbeing360.security.JwtAuthFilter;
 import edu.klu.wellbeing360.service.IdGenerator;
 import edu.klu.wellbeing360.service.SessionTokenService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -56,7 +57,14 @@ public class AuthController {
                     "Database connection failed. Please retry in a moment.");
         }
         User user = found.orElse(null);
-        if (user == null || !bcrypt.matches(body.password(), user.getPasswordHash())) {
+        if (user == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password.");
+        }
+        if (!user.isActive()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    JwtAuthFilter.ACCOUNT_SUSPENDED_MESSAGE);
+        }
+        if (!bcrypt.matches(body.password(), user.getPasswordHash())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password.");
         }
         String token = tokens.issue(user.getId(), response);

@@ -38,6 +38,7 @@ export async function POST(request: Request) {
         passwordHash: true,
         role: true,
         pseudonymToken: true,
+        active: true,
       },
     });
   } catch {
@@ -48,7 +49,21 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!user || !(await bcrypt.compare(result.data.password, user.passwordHash))) {
+  if (!user) {
+    return NextResponse.json(
+      { error: "Invalid email or password." },
+      { status: 401, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  if (!user.active) {
+    return NextResponse.json(
+      { error: "Account is deactivated. Contact the administrator." },
+      { status: 403, headers: NO_STORE_HEADERS },
+    );
+  }
+
+  if (!(await bcrypt.compare(result.data.password, user.passwordHash))) {
     return NextResponse.json(
       { error: "Invalid email or password." },
       { status: 401, headers: NO_STORE_HEADERS },

@@ -15,15 +15,18 @@ import ReviewerDashboard from "@/pages/ReviewerDashboard";
 import StudentDashboard from "@/pages/StudentDashboard";
 import StudentResources from "@/pages/StudentResources";
 import StudentTraining from "@/pages/StudentTraining";
+import AdminPage from "@/pages/AdminPage";
 import type { AuthUser, UserRole } from "@/types";
 
 const STUDENT_ROLES: UserRole[] = ["STUDENT"];
 const OPERATOR_ROLES: UserRole[] = ["OPERATOR", "ADMIN"];
 const REVIEWER_ROLES: UserRole[] = ["REVIEWER", "ADMIN"];
+const ADMIN_ROLES: UserRole[] = ["ADMIN"];
 
 function homePathForRole(role: UserRole) {
   if (role === "STUDENT") return "/student";
   if (role === "OPERATOR") return "/operator";
+  if (role === "ADMIN") return "/admin";
   return "/reviewer";
 }
 
@@ -79,6 +82,14 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/admin"
+        element={
+          <RoleGuard allowedRoles={ADMIN_ROLES} unauthorizedPath="/login">
+            <AdminPage />
+          </RoleGuard>
+        }
+      />
       <Route
         path="/student"
         element={

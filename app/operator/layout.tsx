@@ -9,7 +9,7 @@ export default async function OperatorLayout({
 }: Readonly<{ children: ReactNode }>) {
   const user = await getCurrentUser();
 
-  if (!user || user.role !== Role.OPERATOR) {
+  if (!user || !user.active || user.role !== Role.OPERATOR) {
     redirect("/login");
   }
 

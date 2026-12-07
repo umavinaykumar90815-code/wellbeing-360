@@ -7,6 +7,7 @@ import { javaFetch } from "@/api/client";
 import { SESSION_TOKEN_KEY } from "@/constants";
 
 type UserRole = "STUDENT" | "OPERATOR" | "REVIEWER" | "ADMIN";
+type LoginMode = "login" | "register" | "forgot";
 
 interface LoginResponse {
   id: string;
@@ -29,20 +30,25 @@ const pathForRole = (role: UserRole) => {
     case "OPERATOR":
       return "/operator";
     case "REVIEWER":
-    case "ADMIN":
       return "/reviewer";
+    case "ADMIN":
+      return "/admin";
   }
 };
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<LoginMode>("login");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [resetToken, setResetToken] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   function fillDemoAccount(accountEmail: string) {
     setEmail(accountEmail);
@@ -58,6 +64,7 @@ export default function LoginPage() {
       setError("Enter your full name.");
       return;
     }
+
     if (!email.trim()) {
       setError("Enter your email address.");
       return;
@@ -102,6 +109,77 @@ export default function LoginPage() {
               mode === "register" ? "create your account" : "sign in"
             }. Please try again.`,
       );
+      setBusy(false);
+    }
+  }
+
+  async function handleRequestReset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    setResetToken("");
+    try {
+      const result = await javaFetch<{
+        message: string;
+        resetToken: string;
+        expiresInMinutes: number;
+      }>("/api/auth/forgot-password", {
+        method: "POST",
+        body: JSON.stringify({ email }),
+        authenticated: false,
+      });
+      setResetToken(result.resetToken);
+      setNotice(
+        `${result.message} The code expires in ${result.expiresInMinutes} minutes.`,
+      );
+    } catch (resetError) {
+      setError(
+        resetError instanceof Error
+          ? resetError.message
+          : "Unable to request a reset code.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleResetPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    if (newPassword.length < 8) {
+      setError("Your new password must be at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError("The password confirmation does not match.");
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const result = await javaFetch<{ message: string }>(
+        "/api/auth/reset-password",
+        {
+          method: "POST",
+          body: JSON.stringify({ email, resetToken, newPassword }),
+          authenticated: false,
+        },
+      );
+      setMode("login");
+      setPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setResetToken("");
+      setNotice(result.message);
+    } catch (resetError) {
+      setError(
+        resetError instanceof Error
+          ? resetError.message
+          : "Unable to reset your password.",
+      );
+    } finally {
       setBusy(false);
     }
   }
@@ -156,6 +234,7 @@ export default function LoginPage() {
             </div>
 
             <div>
+              {mode !== "forgot" ? (
               <div className="mb-6 grid grid-cols-2 rounded-2xl bg-slate-100 p-1">
                 <button
                   type="button"
@@ -188,20 +267,39 @@ export default function LoginPage() {
                   New User Registration
                 </button>
               </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("login");
+                    setError("");
+                    setNotice("");
+                  }}
+                  className="mb-6 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
+                >
+                  Back to Sign In
+                </button>
+              )}
               <p className="text-sm font-semibold text-emerald-800">
                 {mode === "register"
                   ? "Join your campus community"
-                  : "Welcome back"}
+                  : mode === "forgot"
+                    ? "Student account recovery"
+                    : "Welcome back"}
               </p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">
                 {mode === "register"
                   ? "Create your account"
-                  : "Sign in to your account"}
+                  : mode === "forgot"
+                    ? "Reset Student Password"
+                    : "Sign in to your account"}
               </h2>
               <p className="mt-3 text-sm leading-6 text-slate-500">
                 {mode === "register"
                   ? "Create a student account to get started."
-                  : "Use your campus pilot account to continue."}
+                  : mode === "forgot"
+                    ? "Request a verification code using your student email."
+                    : "Use your campus pilot account to continue."}
               </p>
             </div>
 
@@ -214,6 +312,99 @@ export default function LoginPage() {
               </div>
             )}
 
+            {notice && (
+              <div
+                role="status"
+                className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900"
+              >
+                {notice}
+              </div>
+            )}
+
+            {mode === "forgot" ? (
+              <div className="mt-7 space-y-5">
+                <form onSubmit={handleRequestReset} className="space-y-4">
+                  <div>
+                    <label htmlFor="reset-email" className="mb-2 block text-sm font-semibold text-slate-700">
+                      Student email
+                    </label>
+                    <input
+                      id="reset-email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={email}
+                      onChange={(event) => setEmail(event.target.value)}
+                      placeholder="you@klu.edu.in"
+                      className="w-full rounded-2xl border border-slate-200 bg-[#fbfcfa] px-4 py-3.5 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-700/10"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="w-full rounded-2xl bg-emerald-800 px-5 py-3.5 text-sm font-bold text-white transition hover:bg-emerald-900 disabled:opacity-60"
+                  >
+                    {busy ? "Requesting…" : "Request Reset Code"}
+                  </button>
+                </form>
+
+                {resetToken && (
+                  <form
+                    onSubmit={handleResetPassword}
+                    className="space-y-4 border-t border-slate-200 pt-5"
+                  >
+                    <div>
+                      <label htmlFor="reset-token" className="mb-2 block text-sm font-semibold text-slate-700">
+                        15-minute verification code
+                      </label>
+                      <input
+                        id="reset-token"
+                        readOnly
+                        value={resetToken}
+                        className="w-full rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 font-mono text-sm text-emerald-950"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="new-password" className="mb-2 block text-sm font-semibold text-slate-700">
+                        New password
+                      </label>
+                      <input
+                        id="new-password"
+                        type="password"
+                        required
+                        minLength={8}
+                        autoComplete="new-password"
+                        value={newPassword}
+                        onChange={(event) => setNewPassword(event.target.value)}
+                        className="w-full rounded-2xl border border-slate-200 bg-[#fbfcfa] px-4 py-3.5 text-sm outline-none focus:border-emerald-700 focus:ring-4 focus:ring-emerald-700/10"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="confirm-password" className="mb-2 block text-sm font-semibold text-slate-700">
+                        Confirm new password
+                      </label>
+                      <input
+                        id="confirm-password"
+                        type="password"
+                        required
+                        minLength={8}
+                        autoComplete="new-password"
+                        value={confirmPassword}
+                        onChange={(event) => setConfirmPassword(event.target.value)}
+                        className="w-full rounded-2xl border border-slate-200 bg-[#fbfcfa] px-4 py-3.5 text-sm outline-none focus:border-emerald-700 focus:ring-4 focus:ring-emerald-700/10"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="w-full rounded-2xl bg-emerald-800 px-5 py-3.5 text-sm font-bold text-white transition hover:bg-emerald-900 disabled:opacity-60"
+                    >
+                      {busy ? "Updating password…" : "Reset Password"}
+                    </button>
+                  </form>
+                )}
+              </div>
+            ) : (
             <form onSubmit={handleSubmit} className="mt-7 space-y-5">
               {mode === "register" && (
                 <div>
@@ -280,6 +471,22 @@ export default function LoginPage() {
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
                 </div>
+                {mode === "login" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("forgot");
+                      setError("");
+                      setNotice("");
+                      setResetToken("");
+                      setNewPassword("");
+                      setConfirmPassword("");
+                    }}
+                    className="mt-2 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
+                  >
+                    Forgot Password?
+                  </button>
+                )}
               </div>
 
               <button
@@ -297,6 +504,7 @@ export default function LoginPage() {
                 {!busy && <ArrowRight size={17} />}
               </button>
             </form>
+            )}
 
             {mode === "login" && (
               <details className="group mt-7 rounded-2xl border border-emerald-950/10 bg-[#f8faf5]">
@@ -344,6 +552,10 @@ export default function LoginPage() {
             <p className="mt-8 text-center text-xs leading-5 text-slate-400">
               This portal supports wellbeing activities and resources; it is
               not a clinical service.
+            </p>
+            <p className="mt-2 text-center text-xs leading-5 text-slate-400">
+              Operator and Reviewer accounts are provisioned exclusively via
+              the Admin Gateway.
             </p>
           </div>
         </section>

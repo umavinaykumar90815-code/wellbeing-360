@@ -11,6 +11,7 @@ export default async function ReviewerLayout({
 
   if (
     !user ||
+    !user.active ||
     (user.role !== Role.REVIEWER && user.role !== Role.ADMIN)
   ) {
     redirect("/login");

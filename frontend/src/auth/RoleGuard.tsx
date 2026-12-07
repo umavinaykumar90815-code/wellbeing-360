@@ -7,11 +7,13 @@ import type { AuthUser, UserRole } from "@/types";
 
 interface RoleGuardProps {
   allowedRoles: UserRole[];
+  unauthorizedPath?: string;
   children: ReactNode;
 }
 
 export default function RoleGuard({
   allowedRoles,
+  unauthorizedPath = "/",
   children,
 }: RoleGuardProps) {
   const navigate = useNavigate();
@@ -33,7 +35,7 @@ export default function RoleGuard({
       .then((authenticatedUser) => {
         if (!active) return;
         if (!allowedRoles.includes(authenticatedUser.role)) {
-          navigate("/", { replace: true });
+          navigate(unauthorizedPath, { replace: true });
           return;
         }
         setUser(authenticatedUser);
@@ -55,7 +57,7 @@ export default function RoleGuard({
     return () => {
       active = false;
     };
-  }, [allowedRoles, navigate]);
+  }, [allowedRoles, navigate, unauthorizedPath]);
 
   if (error) {
     return (

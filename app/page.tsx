@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 export default async function HomePage() {
   const user = await getCurrentUser();
 
-  if (!user) {
+  if (!user || !user.active) {
     redirect("/login");
   }
 
@@ -15,7 +15,8 @@ export default async function HomePage() {
     case Role.OPERATOR:
       redirect("/operator");
     case Role.REVIEWER:
-    case Role.ADMIN:
       redirect("/reviewer");
+    case Role.ADMIN:
+      redirect("/admin");
   }
 }

@@ -30,6 +30,54 @@ export const registerSchema = z
   })
   .strict();
 
+export const forgotPasswordSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email().max(254),
+  })
+  .strict();
+
+export const resetPasswordSchema = z
+  .object({
+    email: z.string().trim().toLowerCase().email().max(254),
+    resetToken: z.string().min(1),
+    newPassword: z
+      .string()
+      .min(8, "Password must be at least 8 characters.")
+      .refine((value) => new TextEncoder().encode(value).byteLength <= 72, {
+        message: "Password must not exceed 72 UTF-8 bytes.",
+      }),
+  })
+  .strict();
+
+export const adminProvisionSchema = z
+  .object({
+    fullName: z.string().trim().min(1, "Enter a full name.").max(120),
+    email: z.string().trim().toLowerCase().email().max(254),
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters.")
+      .refine((value) => new TextEncoder().encode(value).byteLength <= 72, {
+        message: "Password must not exceed 72 UTF-8 bytes.",
+      }),
+    role: z.enum(["OPERATOR", "REVIEWER"]),
+  })
+  .strict();
+
+export const accountStatusSchema = z
+  .object({ active: z.boolean() })
+  .strict();
+
+export const adminPasswordResetSchema = z
+  .object({
+    newPassword: z
+      .string()
+      .min(8, "Password must be at least 8 characters.")
+      .refine((value) => new TextEncoder().encode(value).byteLength <= 72, {
+        message: "Password must not exceed 72 UTF-8 bytes.",
+      }),
+  })
+  .strict();
+
 export const createSessionSchema = z
   .object({
     title: z.string().trim().min(1).max(120),

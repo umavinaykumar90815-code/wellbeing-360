@@ -9,7 +9,7 @@ export default async function StudentLayout({
 }: Readonly<{ children: ReactNode }>) {
   const user = await getCurrentUser();
 
-  if (!user || user.role !== Role.STUDENT) {
+  if (!user || !user.active || user.role !== Role.STUDENT) {
     redirect("/login");
   }
 

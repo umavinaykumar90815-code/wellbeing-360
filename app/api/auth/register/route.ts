@@ -56,6 +56,7 @@ export async function POST(request: Request) {
         email: result.data.email,
         passwordHash,
         role: Role.STUDENT,
+        active: true,
       },
       select: {
         id: true,

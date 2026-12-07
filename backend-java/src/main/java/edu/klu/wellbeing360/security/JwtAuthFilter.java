@@ -28,6 +28,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     public static final String AUTHENTICATED_USER_ATTRIBUTE =
             JwtAuthFilter.class.getName() + ".authenticatedUser";
     public static final String SESSION_COOKIE_NAME = "wellbeing360_session";
+    public static final String ACCOUNT_SUSPENDED_MESSAGE =
+            "Your account has been suspended. Please contact an administrator.";
 
     private static final Base64.Decoder URL_DECODER = Base64.getUrlDecoder();
     private static final Base64.Encoder URL_ENCODER =
@@ -138,12 +140,25 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         boolean authEntryPoint = "/api/auth/login".equals(path)
                 || "/api/auth/register".equals(path)
-                || "/api/auth/logout".equals(path);
+                || "/api/auth/logout".equals(path)
+                || "/api/auth/forgot-password".equals(path)
+                || "/api/auth/reset-password".equals(path);
         if (path.startsWith("/api/")
                 && !authEntryPoint
                 && !"OPTIONS".equalsIgnoreCase(request.getMethod())) {
-            currentUser(request).ifPresent(user ->
-                    request.setAttribute(AUTHENTICATED_USER_ATTRIBUTE, user));
+            Optional<User> authenticated = currentUser(request);
+            if (authenticated.isPresent()) {
+                User user = authenticated.get();
+                if (!user.isActive()) {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType("application/json");
+                    response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+                    objectMapper.writeValue(response.getOutputStream(),
+                            Map.of("error", ACCOUNT_SUSPENDED_MESSAGE));
+                    return;
+                }
+                request.setAttribute(AUTHENTICATED_USER_ATTRIBUTE, user);
+            }
         }
         filterChain.doFilter(request, response);
     }

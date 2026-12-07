@@ -13,6 +13,7 @@ export interface AuthenticatedUser {
   email: string;
   role: Role;
   pseudonymToken: string | null;
+  active: boolean;
 }
 
 interface SessionPayload {
@@ -175,6 +176,7 @@ export async function getCurrentUser(): Promise<AuthenticatedUser | null> {
         email: true,
         role: true,
         pseudonymToken: true,
+        active: true,
       },
     });
 
@@ -204,6 +206,10 @@ export async function requireRole(
 
   if (!user) {
     throw new AuthError(401, "Authentication required.");
+  }
+
+  if (!user.active) {
+    throw new AuthError(403, "Account is deactivated. Contact the administrator.");
   }
 
   if (!allowedRoles.includes(user.role)) {

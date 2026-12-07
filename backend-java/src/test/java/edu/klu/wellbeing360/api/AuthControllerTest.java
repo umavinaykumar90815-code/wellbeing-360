@@ -23,6 +23,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.web.server.ResponseStatusException;
 
 class AuthControllerTest {
     private static final String SECRET = "a-registration-test-secret-with-32-bytes";
@@ -126,5 +127,36 @@ class AuthControllerTest {
             assertTrue(violations.stream().anyMatch(
                     violation -> violation.getPropertyPath().toString().equals("fullName")));
         }
+    }
+
+    @Test
+    void anyLoginAttemptForSuspendedAccountReturnsForbiddenMessage() {
+        String encodedPassword = new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder()
+                .encode("StrongPass8");
+        User suspended = new User("student-1", "person@example.com", "Student", encodedPassword,
+                Role.STUDENT, java.time.LocalDateTime.now(), java.time.LocalDateTime.now());
+        suspended.setActive(false);
+        when(users.findByEmail("person@example.com")).thenReturn(java.util.Optional.of(suspended));
+
+        ResponseStatusException exception = org.junit.jupiter.api.Assertions.assertThrows(
+                ResponseStatusException.class,
+                () -> controller.login(new AuthController.LoginRequest("person@example.com", "wrong-password"),
+                        new MockHttpServletResponse()));
+
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        assertEquals(JwtAuthFilter.ACCOUNT_SUSPENDED_MESSAGE, exception.getReason());
+    }
+
+    @Test
+    void registrationJsonRejectsSuppliedRoleInsteadOfAcceptingPrivilegeInput() {
+        ObjectMapper strictMapper = new ObjectMapper()
+                .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
+
+        org.junit.jupiter.api.Assertions.assertThrows(
+                com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException.class,
+                () -> strictMapper.readValue(
+                        "{\"email\":\"student@example.com\",\"password\":\"StrongPass8\","
+                                + "\"fullName\":\"Student\",\"role\":\"ADMIN\"}",
+                        AuthController.RegistrationRequest.class));
     }
 }
