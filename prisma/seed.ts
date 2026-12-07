@@ -1,5 +1,6 @@
 import "dotenv/config";
 import bcrypt from "bcryptjs";
+import { randomBytes } from "node:crypto";
 import {
   ActivityCategory,
   RegistrationStatus,
@@ -10,62 +11,43 @@ import {
 import { prisma } from "../lib/prisma";
 
 async function main() {
-const PILOT_PASSWORD = "Pilot@2026";
-const passwordHash = await bcrypt.hash(PILOT_PASSWORD, 12);
-
-const operator = await prisma.user.upsert({
-  where: { email: "operator@klu.edu.in" },
+const adminEmail = (
+  process.env.ADMIN_EMAIL || "admin@wellbeing360.local"
+).trim().toLowerCase();
+const adminPassword = process.env.ADMIN_PASSWORD;
+if (
+  !adminPassword ||
+  adminPassword.length < 12 ||
+  Buffer.byteLength(adminPassword, "utf8") > 72
+) {
+  throw new Error(
+    "Set ADMIN_PASSWORD to 12-72 UTF-8 bytes before seeding the database.",
+  );
+}
+const adminPasswordHash = await bcrypt.hash(adminPassword, 12);
+const administrator = await prisma.user.upsert({
+  where: { email: adminEmail },
   update: {
-    fullName: "Pilot Operator",
-    passwordHash,
-    role: Role.OPERATOR,
-    pseudonymToken: null,
+    fullName: "Administrator",
+    passwordHash: adminPasswordHash,
+    role: Role.ADMIN,
   },
   create: {
-    email: "operator@klu.edu.in",
-    fullName: "Pilot Operator",
-    passwordHash,
-    role: Role.OPERATOR,
+    email: adminEmail,
+    fullName: "Administrator",
+    passwordHash: adminPasswordHash,
+    role: Role.ADMIN,
   },
 });
 
-await prisma.user.upsert({
-  where: { email: "reviewer@klu.edu.in" },
-  update: {
-    fullName: "Pilot Reviewer",
-    passwordHash,
-    role: Role.REVIEWER,
-    pseudonymToken: null,
-  },
-  create: {
-    email: "reviewer@klu.edu.in",
-    fullName: "Pilot Reviewer",
-    passwordHash,
-    role: Role.REVIEWER,
-  },
-});
-
-const demoStudent = await prisma.user.upsert({
-  where: { email: "student@klu.edu.in" },
-  update: {
-    fullName: "Pilot Student",
-    passwordHash,
-    role: Role.STUDENT,
-    pseudonymToken: "S-4821",
-  },
-  create: {
-    email: "student@klu.edu.in",
-    fullName: "Pilot Student",
-    passwordHash,
-    role: Role.STUDENT,
-    pseudonymToken: "S-4821",
-  },
-});
-
-const students = [demoStudent];
+const students = [];
 
 for (let index = 1; index <= 15; index += 1) {
   const suffix = String(index).padStart(2, "0");
+  const passwordHash = await bcrypt.hash(
+    randomBytes(32).toString("base64url"),
+    12,
+  );
   const student = await prisma.user.upsert({
     where: { email: `pilot.student${suffix}@klu.edu.in` },
     update: {
@@ -161,11 +143,11 @@ for (const sessionSeed of sessionSeeds) {
     where: { slug: sessionSeed.slug },
     update: {
       ...sessionSeed,
-      createdById: operator.id,
+      createdById: administrator.id,
     },
     create: {
       ...sessionSeed,
-      createdById: operator.id,
+      createdById: administrator.id,
     },
   });
   sessions.push(session);
@@ -193,7 +175,7 @@ for (
     update: {
       status: isWaitlisted
         ? RegistrationStatus.WAITLISTED
-        : RegistrationStatus.CONFIRMED,
+        : RegistrationStatus.REGISTERED,
       waitlistPosition: isWaitlisted ? index - morningYoga.capacity + 1 : null,
     },
     create: {
@@ -201,7 +183,7 @@ for (
       activitySessionId: morningYoga.id,
       status: isWaitlisted
         ? RegistrationStatus.WAITLISTED
-        : RegistrationStatus.CONFIRMED,
+        : RegistrationStatus.REGISTERED,
       waitlistPosition: isWaitlisted ? index - morningYoga.capacity + 1 : null,
     },
   });
@@ -386,7 +368,7 @@ for (const contact of resourceContacts) {
 }
 
 console.info(
-  `Seed complete: 3 demo accounts, 15 synthetic students, ${sessions.length} activity sessions, training steps, and ${resourceContacts.length} resource contacts.`,
+  `Seed complete: administrator, 15 synthetic students, ${sessions.length} activity sessions, training steps, and ${resourceContacts.length} resource contacts.`,
 );
 
 }

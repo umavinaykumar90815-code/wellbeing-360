@@ -13,6 +13,8 @@ import LoginPage from "@/pages/LoginPage";
 import OperatorDashboard from "@/pages/OperatorDashboard";
 import ReviewerDashboard from "@/pages/ReviewerDashboard";
 import StudentDashboard from "@/pages/StudentDashboard";
+import StudentFeedback from "@/pages/StudentFeedback";
+import StudentRegistrations from "@/pages/StudentRegistrations";
 import StudentResources from "@/pages/StudentResources";
 import StudentTraining from "@/pages/StudentTraining";
 import AdminPage from "@/pages/AdminPage";
@@ -95,6 +97,22 @@ function AppRoutes() {
         element={
           <RoleGuard allowedRoles={STUDENT_ROLES}>
             <StudentDashboard />
+          </RoleGuard>
+        }
+      />
+      <Route
+        path="/student/registrations"
+        element={
+          <RoleGuard allowedRoles={STUDENT_ROLES}>
+            <StudentRegistrations />
+          </RoleGuard>
+        }
+      />
+      <Route
+        path="/student/feedback"
+        element={
+          <RoleGuard allowedRoles={STUDENT_ROLES}>
+            <StudentFeedback />
           </RoleGuard>
         }
       />

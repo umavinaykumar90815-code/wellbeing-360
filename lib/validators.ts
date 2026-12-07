@@ -1,6 +1,7 @@
 import {
   ActivityCategory,
   BarrierCode,
+  FeedbackFocusTag,
   TrainingTier,
 } from "@/app/generated/prisma/client";
 import { z } from "zod";
@@ -135,9 +136,11 @@ export const trainingCompleteSchema = z
 
 export const feedbackSchema = z
   .object({
-    sessionId: z.string().trim().min(1),
+    sessionId: z.string().trim().min(1).nullable(),
     rating: z.number().int().min(1).max(5),
     barrierCode: z.nativeEnum(BarrierCode).nullable().optional(),
+    focusTags: z.array(z.nativeEnum(FeedbackFocusTag)).max(7).default([]),
+    comments: z.string().trim().max(2000).nullable().optional(),
   })
   .strict();
 

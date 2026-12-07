@@ -31,6 +31,143 @@ BARRIER_CODES = (
     "OTHER",
 )
 RESOURCE_CATEGORIES = ("HELPLINE", "EMERGENCY", "CAMPUS_SUPPORT")
+FEEDBACK_FOCUS_TAGS = {
+    "ACCESSIBILITY",
+    "TIMING",
+    "LOCATION",
+    "FACILITATOR",
+    "CONTENT",
+    "COMMUNICATION",
+    "OTHER",
+}
+RESOURCE_LIBRARY = [
+    {
+        "id": "desk-posture",
+        "name": "Desk posture ergonomics",
+        "category": "ERGONOMICS",
+        "description": "A practical, non-clinical guide to arranging a comfortable study space.",
+        "steps": [
+            "Keep your screen near eye level and about an arm's length away.",
+            "Rest your feet on the floor or a stable support.",
+            "Relax your shoulders and keep frequently used items within easy reach.",
+        ],
+    },
+    {
+        "id": "20-20-20",
+        "name": "20-20-20 eye-strain reset",
+        "category": "EYE_STRAIN",
+        "description": "A short reminder to take regular visual breaks during screen study.",
+        "steps": [
+            "About every 20 minutes, look at something roughly 20 feet away.",
+            "Keep looking for at least 20 seconds and blink naturally.",
+            "Adjust screen brightness and text size for a comfortable view.",
+        ],
+    },
+    {
+        "id": "box-breathing",
+        "name": "Box breathing for exam focus",
+        "category": "BREATHING",
+        "description": "An optional, gentle paced-breathing exercise for a brief study pause.",
+        "steps": [
+            "Sit comfortably and let your breathing stay easy.",
+            "If comfortable, breathe in, pause, breathe out, and pause for a count of four each.",
+            "Repeat for a few rounds; return to normal breathing or stop if uncomfortable.",
+        ],
+    },
+    {
+        "id": "sleep-hygiene",
+        "name": "Sleep hygiene checklist",
+        "category": "SLEEP",
+        "description": "Simple routines that can make it easier to wind down before rest.",
+        "steps": [
+            "Keep a regular wind-down routine when your schedule allows.",
+            "Make the sleep space comfortable, dim, and as quiet as practical.",
+            "Set aside tomorrow's study list before settling down.",
+        ],
+    },
+    {
+        "id": "hydration-stretch",
+        "name": "Hydration & stretch breaks",
+        "category": "MOVEMENT",
+        "description": "Gentle reminders to pause, drink water, and move during long study blocks.",
+        "steps": [
+            "Keep water nearby and sip to thirst.",
+            "Stand, walk, or choose a comfortable seated stretch between study blocks.",
+            "Move within a pain-free range and stop if anything feels uncomfortable.",
+        ],
+    },
+    {
+        "id": "hostel-meals",
+        "name": "Balanced hostel meal tips",
+        "category": "NUTRITION",
+        "description": "General ideas for building satisfying meals from available campus options.",
+        "steps": [
+            "When available, combine a grain or staple with a protein-rich food.",
+            "Add a fruit or vegetable when convenient and drink water with meals.",
+            "Choose portions and foods that fit your preferences, access, and budget.",
+        ],
+    },
+    {
+        "id": "time-blocking",
+        "name": "Academic time-blocking",
+        "category": "TIME_MANAGEMENT",
+        "description": "A flexible way to plan study tasks and breaks around your real schedule.",
+        "steps": [
+            "Pick one specific task and estimate a manageable first block.",
+            "Schedule short breaks and leave buffer time between commitments.",
+            "Review the plan at the end of the day and adjust without self-judgment.",
+        ],
+    },
+    {
+        "id": "peer-checkins",
+        "name": "Peer support check-ins",
+        "category": "PEER_SUPPORT",
+        "description": "Ideas for supportive, respectful conversations with a trusted peer.",
+        "steps": [
+            "Ask whether now is a good time to talk and listen without rushing to fix.",
+            "Share only what feels comfortable and respect each other's boundaries.",
+            "For urgent or professional support, contact the campus or national help contacts below.",
+        ],
+    },
+]
+HELP_CONTACTS = [
+    {
+        "id": "klu-counseling-wellness",
+        "name": "KL University Student Counseling & Wellness Center",
+        "category": "CAMPUS_SUPPORT",
+        "phoneNumber": "",
+        "description": "Student Activity Center / Counseling Block, Vaddeswaram Campus.",
+        "url": None,
+        "displayOrder": 1,
+    },
+    {
+        "id": "klu-campus-health",
+        "name": "KLU Campus Health Center & Medical Dispensary",
+        "category": "CAMPUS_SUPPORT",
+        "phoneNumber": "",
+        "description": "24/7 Campus Medical Unit, Vaddeswaram.",
+        "url": None,
+        "displayOrder": 2,
+    },
+    {
+        "id": "klu-sac-wellbeing",
+        "name": "KLU SAC Health & Well-being Cell",
+        "category": "CAMPUS_SUPPORT",
+        "phoneNumber": "",
+        "description": "Peer Wellness & Safe Life Desk.",
+        "url": None,
+        "displayOrder": 3,
+    },
+    {
+        "id": "tele-manas",
+        "name": "Tele-MANAS (Govt. of India 24/7 Mental Health Helpline)",
+        "category": "HELPLINE",
+        "phoneNumber": "14416 / 1800-891-4416",
+        "description": "Government of India 24/7 mental health helpline.",
+        "url": None,
+        "displayOrder": 4,
+    },
+]
 PRIVACY_THRESHOLD = 5
 CAMPUS_TIME_ZONE = timezone(timedelta(hours=5, minutes=30), name="Asia/Kolkata")
 
@@ -56,9 +193,11 @@ class TrainingCompleteRequest(StrictRequest):
 
 
 class FeedbackRequest(StrictRequest):
-    sessionId: NonEmptySessionId
+    sessionId: NonEmptySessionId | None = None
     rating: int = Field(strict=True, ge=1, le=5)
     barrierCode: str | None = Field(default=None, strict=True)
+    focusTags: list[str] = Field(default_factory=list, max_length=7)
+    comments: str | None = Field(default=None, strict=True, max_length=2000)
 
 
 def _iso_datetime(value: datetime) -> str:
@@ -205,7 +344,7 @@ async def verify_attendance(
                 ),
                 {
                     "session_id": body.sessionId,
-                    "status": "CONFIRMED",
+                    "status": "REGISTERED",
                     "pseudonym_token": body.pseudonymToken,
                 },
             )
@@ -383,67 +522,96 @@ async def submit_feedback(
     require_role(user, {"STUDENT"})
     if body.barrierCode is not None and body.barrierCode not in BARRIER_CODES:
         raise HTTPException(status_code=400, detail="Invalid feedback.")
+    if any(tag not in FEEDBACK_FOCUS_TAGS for tag in body.focusTags):
+        raise HTTPException(status_code=400, detail="Invalid feedback.")
 
     async with db.begin():
-        session = await db.execute(
-            text('SELECT "id" FROM "ActivitySession" WHERE "id" = :session_id'),
-            {"session_id": body.sessionId},
-        )
-        if session.first() is None:
-            raise HTTPException(status_code=404, detail="Activity session not found.")
+        if body.sessionId is not None:
+            session = await db.execute(
+                text('SELECT "id" FROM "ActivitySession" WHERE "id" = :session_id'),
+                {"session_id": body.sessionId},
+            )
+            if session.first() is None:
+                raise HTTPException(status_code=404, detail="Activity session not found.")
 
         await db.execute(
             text(
                 'INSERT INTO "Feedback" '
-                '("id", "activitySessionId", "rating", "barrierCode", "submittedAt") '
+                '("id", "activitySessionId", "rating", "barrierCode", '
+                '"focusTags", "comments", "submittedAt") '
                 'VALUES (:id, :session_id, :rating, '
-                'CAST(:barrier_code AS "BarrierCode"), NOW())'
+                'CAST(:barrier_code AS "BarrierCode"), '
+                'CAST(:focus_tags AS "FeedbackFocusTag"[]), :comments, NOW())'
             ),
             {
                 "id": str(uuid.uuid4()),
                 "session_id": body.sessionId,
                 "rating": body.rating,
                 "barrier_code": body.barrierCode,
+                "focus_tags": body.focusTags,
+                "comments": body.comments,
             },
         )
     return {"ok": True}
 
 
-@api_router.get("/api/resources")
-async def get_resources(
+@api_router.get("/api/feedback")
+async def list_feedback(
     user: dict[str, str] = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    require_role(user, ROLE_VALUES)
+    require_role(user, {"REVIEWER", "ADMIN"})
     rows = (
         await db.execute(
             text(
-                'SELECT "id", "name", "category", "phoneNumber", "description", '
-                '"url", "displayOrder" FROM "ResourceContact" '
-                'WHERE "isActive" = TRUE'
+                'SELECT f."id", f."rating", f."focusTags", f."comments", '
+                'f."submittedAt", COALESCE(s."title", '
+                "'General platform experience') AS \"sessionTitle\" "
+                'FROM "Feedback" AS f LEFT JOIN "ActivitySession" AS s '
+                'ON s."id" = f."activitySessionId" '
+                'ORDER BY f."submittedAt" DESC LIMIT 100'
             )
         )
     ).mappings().all()
-    category_order = {category: index for index, category in enumerate(RESOURCE_CATEGORIES)}
-    resources = sorted(
-        rows,
-        key=lambda row: (
-            category_order.get(row["category"], len(category_order)),
-            row["displayOrder"],
-        ),
-    )
     return [
         {
             "id": row["id"],
-            "name": row["name"],
-            "category": row["category"],
-            "phoneNumber": row["phoneNumber"],
-            "description": row["description"],
-            "url": row["url"],
-            "displayOrder": row["displayOrder"],
+            "rating": row["rating"],
+            "focusTags": row["focusTags"],
+            "comments": row["comments"],
+            "submittedAt": _iso_datetime(row["submittedAt"]),
+            "sessionTitle": row["sessionTitle"],
         }
-        for row in resources
+        for row in rows
     ]
+
+
+@api_router.get("/api/resources")
+async def get_resources(
+    user: dict[str, str] = Depends(get_current_user),
+    category: str | None = None,
+):
+    require_role(user, ROLE_VALUES)
+    categories = {resource["category"] for resource in RESOURCE_LIBRARY}
+    if category and category != "ALL" and category not in categories:
+        raise HTTPException(status_code=400, detail="Invalid resource category.")
+    learning = [
+        {
+            **item,
+            "resourceType": "EDUCATIONAL",
+            "nonClinical": True,
+            "phoneNumber": "",
+            "url": None,
+            "displayOrder": index,
+        }
+        for index, item in enumerate(RESOURCE_LIBRARY)
+        if not category or category == "ALL" or item["category"] == category
+    ]
+    contacts = [
+        {**item, "resourceType": "CONTACT"}
+        for item in HELP_CONTACTS
+    ]
+    return learning + contacts
 
 
 @api_router.get("/api/reviewer/metrics")
@@ -473,7 +641,7 @@ async def reviewer_metrics(
                 ' GROUP BY "userId" HAVING COUNT(*) >= 2'
                 ') AS repeat_users) AS "repeatAttendees"'
             ),
-            {"confirmed": "CONFIRMED", "present": "PRESENT"},
+            {"confirmed": "REGISTERED", "present": "PRESENT"},
         )
     ).mappings().one()
     feedback = (
@@ -501,7 +669,7 @@ async def reviewer_metrics(
                 'ON a."activitySessionId" = s."id" '
                 'GROUP BY s."category"'
             ),
-            {"confirmed": "CONFIRMED", "present": "PRESENT"},
+            {"confirmed": "REGISTERED", "present": "PRESENT"},
         )
     ).mappings().all()
     barriers = (

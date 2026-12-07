@@ -33,6 +33,7 @@ interface ActivitySessionView {
   durationMinutes: number;
   capacity: number;
   location: string;
+  registeredCount: number;
   confirmedCount: number;
   waitlistCount: number;
   spotsRemaining: number;
@@ -48,6 +49,57 @@ interface ActivitySessionView {
 }
 
 const categories: ActivityCategory[] = ["YOGA", "MOVE_30", "WALK", "SPORTS"];
+
+function trapDialogKeyboard(onEscape: () => void) {
+  const dialog = document.querySelector<HTMLElement>(
+    '[role="dialog"][aria-modal="true"]',
+  );
+  if (!dialog) return;
+
+  const previousFocus = document.activeElement;
+  const getFocusable = () =>
+    Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((element) => element.getClientRects().length > 0);
+  const focusable = getFocusable();
+  const initialFocus =
+    dialog.querySelector<HTMLElement>('button[aria-label^="Close"]') ??
+    focusable[0];
+  initialFocus?.focus({ preventScroll: true });
+
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      onEscape();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const items = getFocusable();
+    const first = items[0];
+    const last = items.at(-1);
+    if (!first || !last) {
+      event.preventDefault();
+    } else if (!dialog.contains(document.activeElement)) {
+      event.preventDefault();
+      first.focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+  window.addEventListener("keydown", handleKeyDown);
+
+  return () => {
+    window.removeEventListener("keydown", handleKeyDown);
+    if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+      previousFocus.focus({ preventScroll: true });
+    }
+  };
+}
 
 function formattedDate(value: string) {
   const date = new Date(value);
@@ -154,6 +206,19 @@ export default function StudentCalendarPage() {
   const [rating, setRating] = useState(5);
   const [barrierCode, setBarrierCode] = useState<BarrierCode | "">("");
   const [sendingFeedback, setSendingFeedback] = useState(false);
+  const activeDialog = feedbackSession
+    ? "feedback"
+    : checkInPassSession
+      ? "check-in-pass"
+      : null;
+
+  useEffect(() => {
+    if (!activeDialog) return;
+    return trapDialogKeyboard(() => {
+      setFeedbackSession(null);
+      setCheckInPassSession(null);
+    });
+  }, [activeDialog]);
 
   const fetchSessions = useCallback(async (filter: ActivityCategory | "ALL") => {
     const query =
@@ -273,7 +338,8 @@ export default function StudentCalendarPage() {
     () =>
       sessions.filter(
         (session) =>
-          session.userRegistration?.status === "CONFIRMED",
+          session.userRegistration?.status === "REGISTERED" &&
+          new Date(session.startsAt).getTime() > Date.now(),
       ).length,
     [sessions],
   );
@@ -284,6 +350,12 @@ export default function StudentCalendarPage() {
         0,
       ),
     [sessions],
+  );
+  const upcomingSessions = sessions.filter(
+    (session) => new Date(session.startsAt).getTime() >= Date.now(),
+  );
+  const pastSessions = sessions.filter(
+    (session) => new Date(session.startsAt).getTime() < Date.now(),
   );
 
   async function changeRegistration(session: ActivitySessionView) {
@@ -311,7 +383,7 @@ export default function StudentCalendarPage() {
         activeRegistration
           ? "Your registration has been cancelled."
           : session.spotsRemaining > 0
-            ? "You’re confirmed for this activity."
+            ? "You’re registered for this activity."
             : "You’ve joined the waitlist.",
       );
     } catch (actionError) {
@@ -441,7 +513,7 @@ export default function StudentCalendarPage() {
         <div className="relative mt-8 grid max-w-lg grid-cols-2 gap-3">
           <div className="rounded-2xl border border-white/10 bg-white/10 p-4">
             <p className="text-xs font-medium text-emerald-100/75">
-              Your confirmed activities
+              Your registered activities
             </p>
             <p className="mt-1 text-2xl font-semibold">{confirmedUpcoming}</p>
           </div>
@@ -459,7 +531,7 @@ export default function StudentCalendarPage() {
           <div>
             <p className="text-sm font-semibold text-emerald-800">Explore</p>
             <h2 className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">
-              Upcoming activities
+                Upcoming activities
             </h2>
           </div>
           <p className="text-sm text-slate-500">
@@ -522,7 +594,7 @@ export default function StudentCalendarPage() {
               <div key={item} className="h-72 animate-pulse rounded-3xl bg-white shadow-sm" />
             ))}
           </div>
-        ) : sessions.length === 0 ? (
+        ) : upcomingSessions.length === 0 ? (
           <div className="mt-7 rounded-3xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
             <CalendarDays className="mx-auto text-slate-400" size={28} />
             <h3 className="mt-3 font-semibold text-slate-800">No activities found</h3>
@@ -532,13 +604,13 @@ export default function StudentCalendarPage() {
           </div>
         ) : (
           <div className="mt-7 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {sessions.map((session) => {
+            {upcomingSessions.map((session) => {
               const when = formattedDate(session.startsAt);
               const registration = session.userRegistration;
               const isWaitlisted =
                 registration?.status === "WAITLISTED";
               const isConfirmed =
-                registration?.status === "CONFIRMED";
+                registration?.status === "REGISTERED";
               const full = session.spotsRemaining === 0;
 
               return (
@@ -553,7 +625,7 @@ export default function StudentCalendarPage() {
                     </span>
                     {isConfirmed ? (
                       <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-bold text-emerald-900">
-                        <Check size={12} /> Confirmed
+                        <Check size={12} /> Registered
                       </span>
                     ) : isWaitlisted ? (
                       <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-bold text-amber-900">
@@ -587,7 +659,7 @@ export default function StudentCalendarPage() {
                   <div className="mt-5 rounded-2xl bg-[#f7f8f3] px-4 py-3">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-semibold text-slate-700">
-                        {session.confirmedCount} / {session.capacity} spots filled
+                        {session.registeredCount} / {session.capacity} spots filled
                       </span>
                       <span className={full ? "font-semibold text-amber-800" : "font-semibold text-emerald-800"}>
                         {full ? "Full" : `${session.spotsRemaining} open`}
@@ -599,7 +671,7 @@ export default function StudentCalendarPage() {
                         style={{
                           width: `${Math.min(
                             100,
-                            (session.confirmedCount / session.capacity) * 100,
+                            (session.registeredCount / session.capacity) * 100,
                           )}%`,
                         }}
                       />
@@ -611,8 +683,8 @@ export default function StudentCalendarPage() {
                   </div>
 
                   <div className="mt-auto space-y-2 pt-5">
-                    {isConfirmed && (
-                      <div className="grid grid-cols-2 gap-2">
+                    <div className={`grid ${isConfirmed ? "grid-cols-2" : "grid-cols-1"} gap-2`}>
+                      {isConfirmed && (
                         <button
                           type="button"
                           onClick={() => showCheckInPass(session)}
@@ -621,16 +693,16 @@ export default function StudentCalendarPage() {
                           <TicketCheck size={16} />
                           Show Check-In Pass
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => downloadCalendar(session)}
-                          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-bold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 sm:text-sm"
-                        >
-                          <CalendarPlus size={16} />
-                          Add to Calendar (.ics)
-                        </button>
-                      </div>
-                    )}
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => downloadCalendar(session)}
+                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-bold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 sm:text-sm"
+                      >
+                        <CalendarPlus size={16} />
+                        Add to Calendar (.ics)
+                      </button>
+                    </div>
                     <div className="flex gap-2">
                       <button
                         type="button"
@@ -667,6 +739,38 @@ export default function StudentCalendarPage() {
                 </article>
               );
             })}
+          </div>
+        )}
+      </section>
+
+      <section className="mt-10">
+        <h2 className="text-xl font-semibold text-slate-950">Past sessions</h2>
+        {pastSessions.length === 0 ? (
+          <p className="mt-3 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">
+            Past sessions will appear here after they take place.
+          </p>
+        ) : (
+          <div className="mt-4 divide-y divide-slate-100 rounded-3xl border border-slate-200 bg-white">
+            {pastSessions.map((session) => (
+              <article key={session.id} className="flex flex-wrap items-center justify-between gap-4 p-5">
+                <div>
+                  <h3 className="font-semibold text-slate-950">{session.title}</h3>
+                  <p className="mt-1 text-sm text-slate-600">
+                    {formattedDate(session.startsAt).day} · {formattedDate(session.startsAt).time} · {session.location}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {session.registeredCount}/{session.capacity} registered · {session.waitlistCount} waitlisted
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => downloadCalendar(session)}
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-emerald-50"
+                >
+                  <CalendarPlus size={16} /> Export (.ics)
+                </button>
+              </article>
+            ))}
           </div>
         )}
       </section>

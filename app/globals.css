@@ -30,6 +30,11 @@ textarea {
   font: inherit;
 }
 
+:focus-visible {
+  outline: 3px solid #047857;
+  outline-offset: 3px;
+}
+
 ::selection {
   background: #cde4d5;
   color: #123b2d;

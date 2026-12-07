@@ -629,7 +629,7 @@ export default function OperatorPage() {
                 className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-3.5 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-700/10"
               />
             </label>
-            <form onSubmit={verifyStudentPin} className="flex min-w-0 gap-2">
+            <form onSubmit={verifyStudentPin} className="flex min-w-0 flex-col gap-2 sm:flex-row">
               <label className="min-w-0 flex-1">
                 <span className="sr-only">Verify Student PIN</span>
                 <input
@@ -655,7 +655,7 @@ export default function OperatorPage() {
                   verifyingPin ||
                   loadingRoster
                 }
-                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-800 px-3 py-3 text-xs font-bold text-white transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-800 px-3 py-3 text-xs font-bold text-white transition hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
               >
                 {verifyingPin ? "Verifying…" : "Verify PIN"}
               </button>

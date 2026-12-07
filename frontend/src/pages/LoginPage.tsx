@@ -1,9 +1,9 @@
 "use client";
 
-import { ArrowRight, Eye, EyeOff, KeyRound, Leaf, LockKeyhole } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Leaf } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { FormEvent, useState } from "react";
-import { javaFetch } from "@/api/client";
+import { ApiError, javaFetch } from "@/api/client";
 import { SESSION_TOKEN_KEY } from "@/constants";
 
 type UserRole = "STUDENT" | "OPERATOR" | "REVIEWER" | "ADMIN";
@@ -16,12 +16,6 @@ interface LoginResponse {
   pseudonymToken: string | null;
   token: string;
 }
-
-const demoAccounts = [
-  { role: "Student", email: "student@klu.edu.in" },
-  { role: "Operator", email: "operator@klu.edu.in" },
-  { role: "Reviewer", email: "reviewer@klu.edu.in" },
-];
 
 const pathForRole = (role: UserRole) => {
   switch (role) {
@@ -49,12 +43,6 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-
-  function fillDemoAccount(accountEmail: string) {
-    setEmail(accountEmail);
-    setPassword("Pilot@2026");
-    setError("");
-  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -103,8 +91,10 @@ export default function LoginPage() {
       );
     } catch (authError) {
       setError(
-        authError instanceof Error
-          ? authError.message
+        authError instanceof ApiError && authError.status === 401
+          ? "Email or password wrong"
+          : authError instanceof Error
+            ? authError.message
           : `Unable to ${
               mode === "register" ? "create your account" : "sign in"
             }. Please try again.`,
@@ -299,7 +289,7 @@ export default function LoginPage() {
                   ? "Create a student account to get started."
                   : mode === "forgot"
                     ? "Request a verification code using your student email."
-                    : "Use your campus pilot account to continue."}
+                    : "Use your campus account to continue."}
               </p>
             </div>
 
@@ -504,49 +494,6 @@ export default function LoginPage() {
                 {!busy && <ArrowRight size={17} />}
               </button>
             </form>
-            )}
-
-            {mode === "login" && (
-              <details className="group mt-7 rounded-2xl border border-emerald-950/10 bg-[#f8faf5]">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 text-sm font-semibold text-slate-700 [&::-webkit-details-marker]:hidden">
-                  <span className="flex items-center gap-2">
-                    <KeyRound size={17} className="text-emerald-800" />
-                    Pilot Demo Accounts
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="text-lg text-slate-400 transition group-open:rotate-45"
-                  >
-                    +
-                  </span>
-                </summary>
-                <div className="space-y-2 border-t border-emerald-950/10 px-4 py-4">
-                  <p className="mb-3 text-xs leading-5 text-slate-500">
-                    Select an account to fill the sign-in form. Demo password:
-                    <span className="ml-1 font-mono font-semibold text-slate-700">
-                      Pilot@2026
-                    </span>
-                  </p>
-                  {demoAccounts.map((account) => (
-                    <button
-                      key={account.email}
-                      type="button"
-                      onClick={() => fillDemoAccount(account.email)}
-                      className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-left transition hover:border-emerald-300 hover:bg-emerald-50/50"
-                    >
-                      <span>
-                        <span className="block text-xs font-bold text-slate-700">
-                          {account.role}
-                        </span>
-                        <span className="mt-0.5 block text-xs text-slate-500">
-                          {account.email}
-                        </span>
-                      </span>
-                      <LockKeyhole size={15} className="text-slate-400" />
-                    </button>
-                  ))}
-                </div>
-              </details>
             )}
 
             <p className="mt-8 text-center text-xs leading-5 text-slate-400">

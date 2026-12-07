@@ -37,11 +37,11 @@ public class RegistrationService {
                     "You already have an active registration for this session.");
         }
 
-        long confirmed = registrations.countByActivitySessionIdAndStatus(sessionId, RegistrationStatus.CONFIRMED);
+        long registered = registrations.countByActivitySessionIdAndStatus(sessionId, RegistrationStatus.REGISTERED);
         RegistrationStatus status;
         Integer position = null;
-        if (confirmed < session.getCapacity()) {
-            status = RegistrationStatus.CONFIRMED;
+        if (registered < session.getCapacity()) {
+            status = RegistrationStatus.REGISTERED;
         } else {
             List<Registration> queue = registrations.findWaitlisted(sessionId, RegistrationStatus.WAITLISTED);
             position = queue.stream().map(Registration::getWaitlistPosition)
@@ -76,14 +76,23 @@ public class RegistrationService {
         registrations.saveAndFlush(registration);
 
         List<Registration> queue = registrations.findWaitlisted(sessionId, RegistrationStatus.WAITLISTED);
-        if (previousStatus == RegistrationStatus.CONFIRMED && !queue.isEmpty()) {
+        if (previousStatus == RegistrationStatus.REGISTERED && !queue.isEmpty()) {
             Registration promoted = queue.removeFirst();
-            promoted.setStatus(RegistrationStatus.CONFIRMED);
+            promoted.setStatus(RegistrationStatus.REGISTERED);
             promoted.setWaitlistPosition(null);
             promoted.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
             registrations.saveAndFlush(promoted);
         }
         compactWaitlist(queue);
+    }
+
+    @Transactional
+    public void cancelByRegistrationId(User user, String registrationId) {
+        Registration registration = registrations.findById(registrationId)
+                .filter(row -> row.getUserId().equals(user.getId()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Active registration not found."));
+        cancel(user, registration.getActivitySessionId());
     }
 
     private ActivitySession lockSession(String sessionId) {

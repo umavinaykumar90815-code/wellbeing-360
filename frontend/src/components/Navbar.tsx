@@ -6,7 +6,9 @@ import {
   CalendarDays,
   LayoutDashboard,
   LogOut,
+  MessageSquareText,
   ShieldCheck,
+  TicketCheck,
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useState } from "react";
@@ -25,9 +27,18 @@ const navigationByRole: Record<
   Array<{ label: string; href: string; icon: typeof CalendarDays }>
 > = {
   STUDENT: [
-    { label: "Calendar", href: "/student", icon: CalendarDays },
-    { label: "Guided Training", href: "/student/training", icon: Activity },
-    { label: "Help & Resources", href: "/student/resources", icon: BookOpenText },
+    { label: "Activity Calendar", href: "/student", icon: CalendarDays },
+    {
+      label: "Registration & Attendance",
+      href: "/student/registrations",
+      icon: TicketCheck,
+    },
+    {
+      label: "Resources & Help Contacts",
+      href: "/student/resources",
+      icon: BookOpenText,
+    },
+    { label: "Feedback", href: "/student/feedback", icon: MessageSquareText },
   ],
   OPERATOR: [
     { label: "Operations", href: "/operator", icon: LayoutDashboard },

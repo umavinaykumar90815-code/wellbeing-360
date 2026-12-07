@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     const registration = await transaction.registration.findFirst({
       where: {
         activitySessionId: parsed.data.sessionId,
-        status: RegistrationStatus.CONFIRMED,
+        status: RegistrationStatus.REGISTERED,
         user: { is: { pseudonymToken: parsed.data.pseudonymToken } },
       },
       select: {

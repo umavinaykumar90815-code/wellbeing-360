@@ -26,9 +26,8 @@ An existing email returns `409` with an explanatory `message`.
 
 Public registration rejects unknown fields such as `role`; registered accounts
 are always students. The startup seeder provisions one administrator using
-`ADMIN_EMAIL` and `ADMIN_PASSWORD` (development defaults:
-`admin@wellbeing360.local` / `Wellbeing360!ChangeMe`). Set a unique
-`ADMIN_PASSWORD` before production; startup refuses the default in production.
+`ADMIN_EMAIL` and `ADMIN_PASSWORD`. Configure `ADMIN_PASSWORD` to a unique
+secret of at least 12 characters (at most 72 UTF-8 bytes) before startup.
 Admin-only APIs are `GET /api/admin/users`,
 `POST /api/admin/users` (provision an operator or reviewer),
 `PATCH /api/admin/users/{id}/status` (accepts `active` and optionally `role`),
@@ -50,3 +49,10 @@ settings) and `PASSWORD_RESET_URL`.
 The Java mappings expect the database migration to add `"User"."active"` and
 the quoted `"AdminAuditLog"` and `"PasswordResetToken"` tables. Hibernate only
 validates this schema; the Java backend does not create or migrate those tables.
+
+Student registrations are exposed through `GET /api/registrations` (including
+attendance and upcoming rotating check-in passes), `POST /api/registrations`,
+and `DELETE` or `PATCH /api/registrations/{id}`. Registration statuses are
+`REGISTERED`, `WAITLISTED`, and `CANCELLED`; cancellation promotes the earliest
+waitlisted student. Apply the matching Prisma migration before starting this
+service.

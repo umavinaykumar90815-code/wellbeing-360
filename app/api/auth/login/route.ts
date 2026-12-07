@@ -33,7 +33,9 @@ export async function POST(request: Request) {
   try {
     if (
       result.data.email ===
-      (process.env.ADMIN_EMAIL || "umavinaykumar90815@gmail.com").toLowerCase()
+      (process.env.ADMIN_EMAIL || "admin@wellbeing360.local")
+        .trim()
+        .toLowerCase()
     ) {
       await ensureSingleAdminSeeded();
     }
@@ -60,7 +62,7 @@ export async function POST(request: Request) {
 
   if (!user) {
     return NextResponse.json(
-      { error: "Invalid email or password." },
+      { error: "Email or password wrong" },
       { status: 401, headers: NO_STORE_HEADERS },
     );
   }
@@ -74,7 +76,7 @@ export async function POST(request: Request) {
 
   if (!(await bcrypt.compare(result.data.password, user.passwordHash))) {
     return NextResponse.json(
-      { error: "Invalid email or password." },
+      { error: "Email or password wrong" },
       { status: 401, headers: NO_STORE_HEADERS },
     );
   }

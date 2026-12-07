@@ -1,14 +1,103 @@
 import {
+  AttendanceStatus,
   Prisma,
   RegistrationStatus,
   Role,
 } from "@/app/generated/prisma/client";
 import { AuthError, requireRole } from "@/lib/auth";
+import { checkInCodeExpiresAt, createCheckInCode } from "@/lib/checkin-code";
 import { prisma } from "@/lib/prisma";
+import { cancelRegistration } from "@/lib/registration-actions";
 import { registrationActionSchema } from "@/lib/validators";
 import { NextResponse } from "next/server";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
+
+export async function GET() {
+  let user;
+
+  try {
+    user = await requireRole([Role.STUDENT]);
+  } catch (error) {
+    if (error instanceof AuthError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status, headers: NO_STORE_HEADERS },
+      );
+    }
+    throw error;
+  }
+
+  const registrations = await prisma.registration.findMany({
+    where: { userId: user.id },
+    orderBy: { activitySession: { startsAt: "desc" } },
+    select: {
+      id: true,
+      status: true,
+      waitlistPosition: true,
+      registeredAt: true,
+      activitySession: {
+        select: {
+          id: true,
+          title: true,
+          category: true,
+          startsAt: true,
+          durationMinutes: true,
+          location: true,
+        },
+      },
+      activitySessionId: true,
+    },
+  });
+  const attendance = await prisma.attendanceRecord.findMany({
+    where: {
+      userId: user.id,
+      activitySessionId: { in: registrations.map(({ activitySessionId }) => activitySessionId) },
+    },
+    select: { activitySessionId: true, status: true, markedAt: true },
+  });
+  const attendanceBySession = new Map(
+    attendance.map((record) => [record.activitySessionId, record]),
+  );
+  const checkedAt = Date.now();
+
+  return NextResponse.json(
+    registrations.map((registration) => {
+      const checkIn = attendanceBySession.get(registration.activitySessionId);
+      const status =
+        checkIn?.status === AttendanceStatus.PRESENT
+          ? "ATTENDED"
+          : registration.status;
+      const isUpcoming =
+        registration.activitySession.startsAt.getTime() > checkedAt;
+
+      return {
+        id: registration.id,
+        status,
+        waitlistPosition: registration.waitlistPosition,
+        registeredAt: registration.registeredAt,
+        checkedInAt:
+          checkIn?.status === AttendanceStatus.PRESENT ? checkIn.markedAt : null,
+        activitySession: registration.activitySession,
+        checkInPass:
+          registration.status === RegistrationStatus.REGISTERED &&
+          isUpcoming &&
+          user.pseudonymToken
+            ? {
+                pseudonymToken: user.pseudonymToken,
+                pin: createCheckInCode(
+                  registration.activitySessionId,
+                  user.pseudonymToken,
+                  checkedAt,
+                ),
+                expiresAt: checkInCodeExpiresAt(checkedAt),
+              }
+            : null,
+      };
+    }),
+    { headers: NO_STORE_HEADERS },
+  );
+}
 
 async function parseSessionId(request: Request) {
   let body: unknown;
@@ -105,19 +194,19 @@ export async function POST(request: Request) {
       return { kind: "duplicate" as const };
     }
 
-    const confirmedCount = await transaction.registration.count({
+    const registeredCount = await transaction.registration.count({
       where: {
         activitySessionId: parsed.sessionId,
-        status: RegistrationStatus.CONFIRMED,
+        status: RegistrationStatus.REGISTERED,
       },
     });
 
-    if (confirmedCount < activitySession.capacity) {
+    if (registeredCount < activitySession.capacity) {
       const registration = existing
         ? await transaction.registration.update({
             where: { id: existing.id },
             data: {
-              status: RegistrationStatus.CONFIRMED,
+              status: RegistrationStatus.REGISTERED,
               waitlistPosition: null,
               registeredAt: new Date(),
             },
@@ -127,7 +216,7 @@ export async function POST(request: Request) {
             data: {
               userId: user.id,
               activitySessionId: parsed.sessionId,
-              status: RegistrationStatus.CONFIRMED,
+              status: RegistrationStatus.REGISTERED,
               waitlistPosition: null,
             },
             select: { id: true, status: true, waitlistPosition: true },
@@ -206,92 +295,11 @@ export async function DELETE(request: Request) {
   const parsed = await parseSessionId(request);
   if (parsed.error) return parsed.error;
 
-  const result = await runSerializable(async (transaction) => {
-    const registration = await transaction.registration.findUnique({
-      where: {
-        userId_activitySessionId: {
-          userId: user.id,
-          activitySessionId: parsed.sessionId,
-        },
-      },
-      select: {
-        id: true,
-        status: true,
-        waitlistPosition: true,
-      },
-    });
-
-    if (!registration || registration.status === RegistrationStatus.CANCELLED) {
-      return { kind: "not_found" as const };
-    }
-
-    await transaction.registration.update({
-      where: { id: registration.id },
-      data: {
-        status: RegistrationStatus.CANCELLED,
-        waitlistPosition: null,
-      },
-    });
-
-    if (registration.status === RegistrationStatus.CONFIRMED) {
-      const nextInQueue = await transaction.registration.findFirst({
-        where: {
-          activitySessionId: parsed.sessionId,
-          status: RegistrationStatus.WAITLISTED,
-        },
-        orderBy: { waitlistPosition: "asc" },
-        select: { id: true, waitlistPosition: true },
-      });
-
-      if (nextInQueue) {
-        await transaction.registration.update({
-          where: { id: nextInQueue.id },
-          data: {
-            status: RegistrationStatus.CONFIRMED,
-            waitlistPosition: null,
-          },
-        });
-
-        const remaining = await transaction.registration.findMany({
-          where: {
-            activitySessionId: parsed.sessionId,
-            status: RegistrationStatus.WAITLISTED,
-            waitlistPosition: { gt: nextInQueue.waitlistPosition ?? 0 },
-          },
-          orderBy: { waitlistPosition: "asc" },
-          select: { id: true, waitlistPosition: true },
-        });
-
-        for (const queued of remaining) {
-          await transaction.registration.update({
-            where: { id: queued.id },
-            data: { waitlistPosition: (queued.waitlistPosition ?? 1) - 1 },
-          });
-        }
-      }
-    } else if (registration.waitlistPosition !== null) {
-      const remaining = await transaction.registration.findMany({
-        where: {
-          activitySessionId: parsed.sessionId,
-          status: RegistrationStatus.WAITLISTED,
-          waitlistPosition: { gt: registration.waitlistPosition },
-        },
-        orderBy: { waitlistPosition: "asc" },
-        select: { id: true, waitlistPosition: true },
-      });
-
-      for (const queued of remaining) {
-        await transaction.registration.update({
-          where: { id: queued.id },
-          data: { waitlistPosition: (queued.waitlistPosition ?? 1) - 1 },
-        });
-      }
-    }
-
-    return { kind: "cancelled" as const };
+  const cancelled = await cancelRegistration(user.id, {
+    sessionId: parsed.sessionId,
   });
 
-  if (result.kind === "not_found") {
+  if (!cancelled) {
     return NextResponse.json(
       { error: "Active registration not found." },
       { status: 404, headers: NO_STORE_HEADERS },

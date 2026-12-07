@@ -41,7 +41,7 @@ export async function GET() {
   ] = await Promise.all([
     prisma.activitySession.count(),
     prisma.registration.count({
-      where: { status: RegistrationStatus.CONFIRMED },
+      where: { status: RegistrationStatus.REGISTERED },
     }),
     prisma.attendanceRecord.count({
       where: { status: AttendanceStatus.PRESENT },
@@ -59,7 +59,7 @@ export async function GET() {
       select: {
         category: true,
         registrations: {
-          where: { status: RegistrationStatus.CONFIRMED },
+          where: { status: RegistrationStatus.REGISTERED },
           select: { id: true },
         },
         attendance: {

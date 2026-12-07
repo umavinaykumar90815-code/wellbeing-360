@@ -28,8 +28,13 @@ The implemented endpoints are:
 - `GET /api/training`
 - `POST /api/training/complete`
 - `POST /api/feedback`
+- `GET /api/feedback` (reviewer/admin only)
 - `GET /api/resources`
 - `GET /api/reviewer/metrics`
+
+The resource endpoint returns eight non-clinical educational resources and
+the campus and Tele-MANAS help contacts. Feedback submissions remain anonymous
+and can include a rating, focus tags, optional comments, and an optional session.
 
 Authentication supports the `wellbeing360_session` cookie or an
 `Authorization: Bearer <token>` header. Request JSON uses the existing

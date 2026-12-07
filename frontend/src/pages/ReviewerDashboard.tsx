@@ -28,6 +28,7 @@ import {
   ACTIVITY_CATEGORY_LABELS,
 } from "@/constants";
 import { pythonFetch } from "@/api/client";
+import FeedbackInbox from "@/components/FeedbackInbox";
 
 interface ReviewerMetrics {
   totalSessions: number;
@@ -184,6 +185,7 @@ export default function ReviewerPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+      <FeedbackInbox />
       <section className="flex flex-col gap-5 rounded-[2rem] bg-emerald-950 px-6 py-8 text-white sm:px-10 sm:py-10 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-xs font-bold tracking-wide text-emerald-100">
@@ -200,7 +202,7 @@ export default function ReviewerPage() {
         <div className="flex flex-col gap-3 self-start sm:flex-row lg:self-auto">
           <div className="inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/10 px-4 py-3 text-xs font-medium text-emerald-50">
             <EyeOff size={16} />
-            No individual student records
+            No linked student identities
           </div>
           <button
             type="button"
@@ -245,10 +247,11 @@ export default function ReviewerPage() {
             </li>
             <li className="rounded-xl bg-[#f7f8f3] p-4">
               <span className="block font-bold text-slate-900">
-                Decoupled feedback
+                Unlinked feedback
               </span>
-              Feedback records are not linked to student account identifiers;
-              ratings and access barriers are shown only as aggregates.
+              Feedback is not linked to student account IDs. Authorized staff
+              can read comments, so students are asked not to include identifying
+              or sensitive details.
             </li>
             <li className="rounded-xl bg-[#f7f8f3] p-4">
               <span className="block font-bold text-slate-900">

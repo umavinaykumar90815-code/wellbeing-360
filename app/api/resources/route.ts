@@ -1,11 +1,11 @@
-import { Role, ResourceCategory } from "@/app/generated/prisma/client";
+import { Role } from "@/app/generated/prisma/client";
 import { AuthError, requireRole } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { RESOURCE_CATEGORIES, WELLBEING_RESOURCES } from "@/lib/resources";
 import { NextResponse } from "next/server";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     await requireRole([
       Role.STUDENT,
@@ -23,31 +23,25 @@ export async function GET() {
     throw error;
   }
 
-  const resources = await prisma.resourceContact.findMany({
-    where: { isActive: true },
-    orderBy: [{ category: "asc" }, { displayOrder: "asc" }],
-    select: {
-      id: true,
-      name: true,
-      category: true,
-      phoneNumber: true,
-      description: true,
-      url: true,
-      displayOrder: true,
-    },
-  });
+  const category = new URL(request.url).searchParams.get("category");
+  if (
+    category &&
+    category !== "ALL" &&
+    !RESOURCE_CATEGORIES.some((value) => value === category)
+  ) {
+    return NextResponse.json(
+      { error: "Invalid resource category." },
+      { status: 400, headers: NO_STORE_HEADERS },
+    );
+  }
 
-  const categoryOrder: Record<ResourceCategory, number> = {
-    [ResourceCategory.HELPLINE]: 0,
-    [ResourceCategory.EMERGENCY]: 1,
-    [ResourceCategory.CAMPUS_SUPPORT]: 2,
-  };
-
-  resources.sort(
-    (left, right) =>
-      categoryOrder[left.category] - categoryOrder[right.category] ||
-      left.displayOrder - right.displayOrder,
-  );
-
+  const resources =
+    category && category !== "ALL"
+      ? WELLBEING_RESOURCES.filter(
+          (resource) =>
+            resource.resourceType === "CONTACT" ||
+            resource.category === category,
+        )
+      : WELLBEING_RESOURCES;
   return NextResponse.json(resources, { headers: NO_STORE_HEADERS });
 }

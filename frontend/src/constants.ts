@@ -1,6 +1,8 @@
 import type {
   ActivityCategory,
   BarrierCode,
+  FeedbackFocusTag,
+  ResourceTopic,
   ResourceCategory,
   UserRole,
 } from "@/types";
@@ -30,6 +32,27 @@ export const ACCESS_BARRIER_LABELS: Record<BarrierCode, string> = {
   SCHEDULING: "Scheduling",
   FACILITIES: "Facilities",
   OTHER: "Other",
+};
+
+export const FEEDBACK_FOCUS_TAG_LABELS: Record<FeedbackFocusTag, string> = {
+  ACCESSIBILITY: "Accessibility",
+  TIMING: "Timing",
+  LOCATION: "Location",
+  FACILITATOR: "Facilitator",
+  CONTENT: "Content",
+  COMMUNICATION: "Communication",
+  OTHER: "Other",
+};
+
+export const RESOURCE_TOPIC_LABELS: Record<ResourceTopic, string> = {
+  ERGONOMICS: "Desk ergonomics",
+  EYE_STRAIN: "Eye strain",
+  BREATHING: "Breathing",
+  SLEEP: "Sleep",
+  MOVEMENT: "Movement",
+  NUTRITION: "Nutrition",
+  TIME_MANAGEMENT: "Time management",
+  PEER_SUPPORT: "Peer support",
 };
 
 export const RESOURCE_CATEGORY_LABELS: Record<ResourceCategory, string> = {

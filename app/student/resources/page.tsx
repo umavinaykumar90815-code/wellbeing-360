@@ -10,16 +10,22 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { ResourceCategory } from "@/app/generated/prisma/client";
+import {
+  RESOURCE_CATEGORIES,
+  WELLBEING_RESOURCE_CATEGORY_LABELS,
+} from "@/lib/resources";
 
 interface ResourceContactView {
   id: string;
   name: string;
-  category: ResourceCategory;
+  category: string;
   phoneNumber: string;
   description: string;
   url: string | null;
   displayOrder: number;
+  resourceType: "EDUCATIONAL" | "CONTACT";
+  nonClinical?: boolean;
+  steps?: readonly string[];
 }
 
 function telephoneHref(phoneNumber: string) {
@@ -28,6 +34,7 @@ function telephoneHref(phoneNumber: string) {
 
 export default function StudentResourcesPage() {
   const [resources, setResources] = useState<ResourceContactView[]>([]);
+  const [category, setCategory] = useState("ALL");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -72,13 +79,19 @@ export default function StudentResourcesPage() {
     };
   }, []);
 
+  const educationalResources = resources.filter(
+    (resource) => resource.resourceType === "EDUCATIONAL",
+  );
   const urgentContacts = resources.filter(
     (resource) =>
-      resource.category === "HELPLINE" ||
-      resource.category === "EMERGENCY",
+      resource.resourceType === "CONTACT" &&
+      (resource.category === "HELPLINE" ||
+        resource.category === "EMERGENCY"),
   );
   const campusResources = resources.filter(
-    (resource) => resource.category === "CAMPUS_SUPPORT",
+    (resource) =>
+      resource.resourceType === "CONTACT" &&
+      resource.category === "CAMPUS_SUPPORT",
   );
 
   return (
@@ -111,9 +124,9 @@ export default function StudentResourcesPage() {
             <LifeBuoy size={19} />
           </span>
           <div>
-            <h2 className="text-xl font-semibold text-slate-950">Helplines & emergency support</h2>
+            <h2 className="text-xl font-semibold text-slate-950">Real Help Contacts</h2>
             <p className="mt-0.5 text-sm text-slate-500">
-              If there is immediate danger, call emergency services.
+              Direct campus and national contacts for escalation and support.
             </p>
           </div>
         </div>
@@ -170,17 +183,20 @@ export default function StudentResourcesPage() {
                   <p className="mt-3 max-w-lg text-sm leading-6 text-slate-600">
                     {resource.description}
                   </p>
-                  <a
-                    href={telephoneHref(resource.phoneNumber)}
-                    className={`mt-5 inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white transition ${
-                      isEmergency
-                        ? "bg-rose-700 hover:bg-rose-800"
-                        : "bg-emerald-800 hover:bg-emerald-900"
-                    }`}
-                  >
-                    Call {resource.phoneNumber}
-                    <ArrowUpRight size={16} />
-                  </a>
+                  {resource.phoneNumber.split("/").map((number) => (
+                    <a
+                      key={number}
+                      href={telephoneHref(number.trim())}
+                      className={`mt-5 mr-2 inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-bold text-white transition ${
+                        isEmergency
+                          ? "bg-rose-700 hover:bg-rose-800"
+                          : "bg-emerald-800 hover:bg-emerald-900"
+                      }`}
+                    >
+                      Call {number.trim()}
+                      <ArrowUpRight size={16} />
+                    </a>
+                  ))}
                 </article>
               );
             })}
@@ -261,6 +277,72 @@ export default function StudentResourcesPage() {
             </p>
           </div>
         ) : null}
+      </section>
+
+      <section className="mt-10">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+              Non-clinical educational support
+            </p>
+            <h2 className="mt-1 text-2xl font-semibold text-slate-950">
+              Resource Library
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Practical ideas for everyday study and campus routines.
+            </p>
+          </div>
+          <label className="text-sm font-semibold text-slate-700">
+            Filter by topic
+            <select
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+              className="ml-2 rounded-xl border border-slate-200 bg-white px-3 py-2"
+            >
+              <option value="ALL">All topics</option>
+              {RESOURCE_CATEGORIES.map((item) => (
+                <option key={item} value={item}>
+                  {WELLBEING_RESOURCE_CATEGORY_LABELS[item]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        {loading ? (
+          <div className="mt-5 h-32 animate-pulse rounded-3xl bg-white" />
+        ) : (
+          <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {educationalResources
+              .filter(
+                (resource) =>
+                  category === "ALL" || resource.category === category,
+              )
+              .map((resource) => (
+                <article
+                  key={resource.id}
+                  className="rounded-3xl border border-slate-200 bg-white p-5"
+                >
+                  <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+                    {WELLBEING_RESOURCE_CATEGORY_LABELS[
+                      resource.category as keyof typeof WELLBEING_RESOURCE_CATEGORY_LABELS
+                    ]}
+                  </p>
+                  <h3 className="mt-2 text-lg font-semibold text-slate-950">
+                    {resource.name}
+                  </h3>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">
+                    {resource.description}
+                  </p>
+                  <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-6 text-slate-600">
+                    {resource.steps?.map((step) => <li key={step}>{step}</li>)}
+                  </ul>
+                  <p className="mt-4 text-xs font-medium text-slate-500">
+                    General educational support only; not clinical advice.
+                  </p>
+                </article>
+              ))}
+          </div>
+        )}
       </section>
 
       <p className="mt-10 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-xs leading-5 text-slate-500">

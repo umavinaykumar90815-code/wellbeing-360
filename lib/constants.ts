@@ -1,6 +1,7 @@
 import type {
   ActivityCategory,
   BarrierCode,
+  FeedbackFocusTag,
   Role,
 } from "@/app/generated/prisma/client";
 
@@ -29,6 +30,16 @@ export const ACCESS_BARRIER_LABELS: Record<BarrierCode, string> = {
   ACCESSIBILITY: "Accessibility",
   SCHEDULING: "Scheduling",
   FACILITIES: "Facilities",
+  OTHER: "Other",
+};
+
+export const FEEDBACK_FOCUS_TAG_LABELS: Record<FeedbackFocusTag, string> = {
+  ACCESSIBILITY: "Accessibility",
+  TIMING: "Timing",
+  LOCATION: "Location",
+  FACILITATOR: "Facilitator",
+  CONTENT: "Content",
+  COMMUNICATION: "Communication",
   OTHER: "Other",
 };
 

@@ -76,12 +76,13 @@ public class SessionController {
         for (ActivitySession session : found) {
             List<Registration> active = registrations.findAllByActivitySessionId(session.getId()).stream()
                     .filter(registration -> registration.getStatus() != RegistrationStatus.CANCELLED).toList();
-            long confirmed = active.stream().filter(r -> r.getStatus() == RegistrationStatus.CONFIRMED).count();
+            long registered = active.stream().filter(r -> r.getStatus() == RegistrationStatus.REGISTERED).count();
             long waiting = active.stream().filter(r -> r.getStatus() == RegistrationStatus.WAITLISTED).count();
             Map<String, Object> item = sessionJson(session);
-            item.put("confirmedCount", confirmed);
+            item.put("registeredCount", registered);
+            item.put("confirmedCount", registered);
             item.put("waitlistCount", waiting);
-            item.put("spotsRemaining", Math.max(session.getCapacity() - confirmed, 0));
+            item.put("spotsRemaining", Math.max(session.getCapacity() - registered, 0));
             if (user.getRole() == Role.STUDENT) {
                 Registration mine = active.stream().filter(r -> r.getUserId().equals(user.getId())).findFirst().orElse(null);
                 Map<String, Object> registrationData = null;
@@ -92,7 +93,8 @@ public class SessionController {
                 }
                 item.put("userRegistration", registrationData);
                 Map<String, Object> pass = null;
-                if (mine != null && mine.getStatus() == RegistrationStatus.CONFIRMED
+                if (mine != null && mine.getStatus() == RegistrationStatus.REGISTERED
+                        && session.getStartsAt().isAfter(LocalDateTime.now(ZoneOffset.UTC))
                         && user.getPseudonymToken() != null) {
                     long now = System.currentTimeMillis();
                     pass = Map.of("pseudonymToken", user.getPseudonymToken(),

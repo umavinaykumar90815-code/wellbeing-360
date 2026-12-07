@@ -45,6 +45,30 @@ class AuthControllerTest {
     }
 
     @Test
+    void T01_validLoginSucceedsAndInvalidLoginUsesExactMessage() {
+        String encodedPassword = new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder()
+                .encode("StrongPass8");
+        User user = new User("student-1", "person@example.com", "Student", encodedPassword,
+                Role.STUDENT, java.time.LocalDateTime.now(), java.time.LocalDateTime.now());
+        when(users.findByEmail("person@example.com"))
+                .thenReturn(java.util.Optional.of(user));
+
+        var response = controller.login(
+                new AuthController.LoginRequest("person@example.com", "StrongPass8"),
+                new MockHttpServletResponse());
+        assertEquals(Role.STUDENT, response.get("role"));
+        assertNotNull(response.get("token"));
+
+        ResponseStatusException exception = org.junit.jupiter.api.Assertions.assertThrows(
+                ResponseStatusException.class,
+                () -> controller.login(
+                        new AuthController.LoginRequest("person@example.com", "wrong"),
+                        new MockHttpServletResponse()));
+        assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
+        assertEquals("Email or password wrong", exception.getReason());
+    }
+
+    @Test
     void registersNormalizedStudentAndReturnsLoginResponseWithToken() {
         when(users.existsByEmail("person@example.com")).thenReturn(false);
         when(users.saveAndFlush(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));

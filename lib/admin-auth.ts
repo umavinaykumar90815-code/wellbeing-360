@@ -11,12 +11,21 @@ export async function ensureSingleAdminSeeded() {
 
   if (adminCount > 0) return;
 
-  const passwordHash = await bcrypt.hash("admin123", 12);
+  const password = process.env.ADMIN_PASSWORD;
+  if (!password || password.length < 12 || Buffer.byteLength(password, "utf8") > 72) {
+    throw new Error(
+      "ADMIN_PASSWORD must be configured with 12-72 UTF-8 bytes before bootstrapping an administrator.",
+    );
+  }
+  const email = (
+    process.env.ADMIN_EMAIL || "admin@wellbeing360.local"
+  ).trim().toLowerCase();
+  const passwordHash = await bcrypt.hash(password, 12);
 
   try {
     await prisma.user.create({
       data: {
-        email: "umavinaykumar90815@gmail.com",
+        email,
         fullName: "Administrator",
         passwordHash,
         role: "ADMIN",

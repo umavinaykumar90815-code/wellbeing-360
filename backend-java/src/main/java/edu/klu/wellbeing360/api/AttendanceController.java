@@ -70,7 +70,7 @@ public class AttendanceController {
         ActivitySession session = sessions.findById(sessionId.trim())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Activity session not found."));
         List<Registration> confirmed = registrations
-                .findAllByActivitySessionIdAndStatusOrderByRegisteredAtAsc(session.getId(), RegistrationStatus.CONFIRMED);
+                .findAllByActivitySessionIdAndStatusOrderByRegisteredAtAsc(session.getId(), RegistrationStatus.REGISTERED);
         Map<String, User> usersById = new HashMap<>();
         users.findAllById(confirmed.stream().map(Registration::getUserId).toList())
                 .forEach(user -> usersById.put(user.getId(), user));
@@ -113,7 +113,7 @@ public class AttendanceController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Activity session not found."));
         Map<String, Registration> confirmedById = new HashMap<>();
         registrations.findAllByActivitySessionIdAndStatusOrderByRegisteredAtAsc(
-                sessionId, RegistrationStatus.CONFIRMED).forEach(reg -> confirmedById.put(reg.getId(), reg));
+                sessionId, RegistrationStatus.REGISTERED).forEach(reg -> confirmedById.put(reg.getId(), reg));
         if (body.records().stream().anyMatch(row -> !confirmedById.containsKey(row.registrationId()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Every registration must be confirmed and belong to this session.");

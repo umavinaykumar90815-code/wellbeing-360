@@ -43,7 +43,7 @@ export async function GET(request: Request) {
       capacity: true,
       location: true,
       registrations: {
-        where: { status: RegistrationStatus.CONFIRMED },
+        where: { status: RegistrationStatus.REGISTERED },
         orderBy: { registeredAt: "asc" },
         select: {
           id: true,
@@ -131,7 +131,7 @@ export async function POST(request: Request) {
       where: {
         id: { in: registrationIds },
         activitySessionId: parsed.data.sessionId,
-        status: RegistrationStatus.CONFIRMED,
+        status: RegistrationStatus.REGISTERED,
       },
       select: { id: true, userId: true, activitySessionId: true },
     });

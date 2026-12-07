@@ -1,8 +1,60 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { javaFetch } from "@/api/client";
+import FeedbackInbox from "@/components/FeedbackInbox";
 import type { UserRole } from "@/types";
 
 type UserFilter = "All" | "Students" | "Operators" | "Reviewers" | "Suspended";
+
+function trapDialogKeyboard(onEscape: () => void) {
+  const dialog = document.querySelector<HTMLElement>(
+    '[role="dialog"][aria-modal="true"]',
+  );
+  if (!dialog) return;
+
+  const previousFocus = document.activeElement;
+  const getFocusable = () =>
+    Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((element) => element.getClientRects().length > 0);
+  const focusable = getFocusable();
+  const initialFocus =
+    dialog.querySelector<HTMLElement>('button[aria-label^="Close"]') ??
+    focusable[0];
+  initialFocus?.focus({ preventScroll: true });
+
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      onEscape();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const items = getFocusable();
+    const first = items[0];
+    const last = items.at(-1);
+    if (!first || !last) {
+      event.preventDefault();
+    } else if (!dialog.contains(document.activeElement)) {
+      event.preventDefault();
+      first.focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+  window.addEventListener("keydown", handleKeyDown);
+
+  return () => {
+    window.removeEventListener("keydown", handleKeyDown);
+    if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+      previousFocus.focus({ preventScroll: true });
+    }
+  };
+}
 
 interface AdminUser {
   id: string;
@@ -141,6 +193,11 @@ export default function AdminPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    if (!activityTarget) return;
+    return trapDialogKeyboard(() => setActivityTarget(null));
+  }, [activityTarget]);
 
   const loadData = useCallback(async () => {
     const [directory, audit] = await Promise.all([
@@ -344,6 +401,7 @@ export default function AdminPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <FeedbackInbox />
       <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-sm font-semibold text-emerald-800">
@@ -603,24 +661,29 @@ export default function AdminPage() {
                                 onSubmit={(event) =>
                                   void resetPassword(event, user)
                                 }
-                                className="flex gap-2"
+                                className="flex flex-col gap-2 sm:flex-row"
                               >
-                                <input
-                                  required
-                                  minLength={8}
-                                  type="password"
-                                  autoComplete="new-password"
-                                  value={newPassword}
-                                  onChange={(event) =>
-                                    setNewPassword(event.target.value)
-                                  }
-                                  placeholder="New password"
-                                  className="min-w-0 flex-1 rounded-lg border border-slate-200 px-2.5 py-2 text-xs"
-                                />
+                                <label className="min-w-0 flex-1">
+                                  <span className="sr-only">
+                                    New password for {user.fullName}
+                                  </span>
+                                  <input
+                                    required
+                                    minLength={8}
+                                    type="password"
+                                    autoComplete="new-password"
+                                    value={newPassword}
+                                    onChange={(event) =>
+                                      setNewPassword(event.target.value)
+                                    }
+                                    placeholder="New password"
+                                    className="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"
+                                  />
+                                </label>
                                 <button
                                   type="submit"
                                   disabled={busy}
-                                  className="rounded-lg bg-emerald-800 px-3 py-2 text-xs font-bold text-white disabled:opacity-50"
+                                  className="w-full rounded-lg bg-emerald-800 px-3 py-2 text-xs font-bold text-white disabled:opacity-50 sm:w-auto"
                                 >
                                   Save
                                 </button>

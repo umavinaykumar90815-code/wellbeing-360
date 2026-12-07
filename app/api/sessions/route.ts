@@ -15,7 +15,7 @@ import { NextResponse } from "next/server";
 
 const NO_STORE_HEADERS = { "Cache-Control": "no-store" };
 const ACTIVE_REGISTRATION_STATUSES = [
-  RegistrationStatus.CONFIRMED,
+  RegistrationStatus.REGISTERED,
   RegistrationStatus.WAITLISTED,
 ];
 
@@ -82,8 +82,8 @@ export async function GET(request: Request) {
 
   return NextResponse.json(
     sessions.map(({ registrations, ...session }) => {
-      const confirmedCount = registrations.filter(
-        (registration) => registration.status === RegistrationStatus.CONFIRMED,
+      const registeredCount = registrations.filter(
+        (registration) => registration.status === RegistrationStatus.REGISTERED,
       ).length;
       const waitlistCount = registrations.filter(
         (registration) => registration.status === RegistrationStatus.WAITLISTED,
@@ -96,7 +96,8 @@ export async function GET(request: Request) {
           : undefined;
       const checkInPass =
         user.role === Role.STUDENT &&
-        userRegistration?.status === RegistrationStatus.CONFIRMED &&
+        userRegistration?.status === RegistrationStatus.REGISTERED &&
+        session.startsAt.getTime() > checkInCheckedAt &&
         user.pseudonymToken
           ? {
               pseudonymToken: user.pseudonymToken,
@@ -111,9 +112,10 @@ export async function GET(request: Request) {
 
       return {
         ...session,
-        confirmedCount,
+        registeredCount,
+        confirmedCount: registeredCount,
         waitlistCount,
-        spotsRemaining: Math.max(session.capacity - confirmedCount, 0),
+        spotsRemaining: Math.max(session.capacity - registeredCount, 0),
         ...(user.role === Role.STUDENT
           ? {
               userRegistration: userRegistration

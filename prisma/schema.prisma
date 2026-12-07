@@ -22,7 +22,7 @@ enum ActivityCategory {
 }
 
 enum RegistrationStatus {
-  CONFIRMED
+  REGISTERED
   WAITLISTED
   CANCELLED
 }
@@ -45,6 +45,16 @@ enum BarrierCode {
   ACCESSIBILITY
   SCHEDULING
   FACILITIES
+  OTHER
+}
+
+enum FeedbackFocusTag {
+  ACCESSIBILITY
+  TIMING
+  LOCATION
+  FACILITATOR
+  CONTENT
+  COMMUNICATION
   OTHER
 }
 
@@ -191,12 +201,14 @@ model TrainingCompletion {
 }
 
 model Feedback {
-  id                String          @id @default(cuid())
-  activitySessionId String
+  id                String             @id @default(cuid())
+  activitySessionId String?
   rating            Int
   barrierCode       BarrierCode?
-  submittedAt       DateTime        @default(now())
-  activitySession   ActivitySession @relation(fields: [activitySessionId], references: [id], onDelete: Cascade)
+  focusTags         FeedbackFocusTag[] @default([])
+  comments          String?
+  submittedAt       DateTime           @default(now())
+  activitySession   ActivitySession?   @relation(fields: [activitySessionId], references: [id], onDelete: SetNull)
 
   @@index([activitySessionId, submittedAt])
   @@index([barrierCode])

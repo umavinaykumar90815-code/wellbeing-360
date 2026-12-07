@@ -58,14 +58,14 @@ public class AuthController {
         }
         User user = found.orElse(null);
         if (user == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password.");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Email or password wrong");
         }
         if (!user.isActive()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     JwtAuthFilter.ACCOUNT_SUSPENDED_MESSAGE);
         }
         if (!bcrypt.matches(body.password(), user.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password.");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Email or password wrong");
         }
         String token = tokens.issue(user.getId(), response);
         Map<String, Object> result = userResponse(user);
