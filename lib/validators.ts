@@ -17,6 +17,19 @@ export const loginSchema = z
   })
   .strict();
 
+export const registerSchema = z
+  .object({
+    fullName: z.string().trim().min(1, "Enter your full name.").max(120),
+    email: z.string().trim().toLowerCase().email().max(254),
+    password: z
+      .string()
+      .min(8, "Password must be at least 8 characters.")
+      .refine((value) => new TextEncoder().encode(value).byteLength <= 72, {
+        message: "Password must not exceed 72 UTF-8 bytes.",
+      }),
+  })
+  .strict();
+
 export const createSessionSchema = z
   .object({
     title: z.string().trim().min(1).max(120),

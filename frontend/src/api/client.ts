@@ -64,12 +64,40 @@ async function requestJson<T>(
       }
     }
 
-    const apiError =
-      typeof payload === "object" && payload !== null && "error" in payload
-        ? payload.error
-        : typeof payload === "object" && payload !== null && "detail" in payload
-          ? payload.detail
-          : null;
+    let apiError: string | null = null;
+    if (typeof payload === "object" && payload !== null) {
+      if ("message" in payload && typeof payload.message === "string") {
+        apiError = payload.message;
+      } else if ("details" in payload && Array.isArray(payload.details)) {
+        const messages = payload.details.flatMap((detail) => {
+          if (
+            typeof detail === "object" &&
+            detail !== null &&
+            "message" in detail &&
+            typeof detail.message === "string"
+          ) {
+            const field =
+              "field" in detail && typeof detail.field === "string"
+                ? `${detail.field}: `
+                : "";
+            return [`${field}${detail.message}`];
+          }
+          return [];
+        });
+        if (messages.length > 0) apiError = messages.join(" ");
+      }
+
+      if (!apiError && "error" in payload && typeof payload.error === "string") {
+        apiError = payload.error;
+      } else if (
+        !apiError &&
+        "detail" in payload &&
+        typeof payload.detail === "string"
+      ) {
+        apiError = payload.detail;
+      }
+    }
+
     throw new ApiError(
       typeof apiError === "string"
         ? apiError

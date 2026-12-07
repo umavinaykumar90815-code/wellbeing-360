@@ -18,3 +18,8 @@ mvn -f backend-java\pom.xml spring-boot:run
 The service listens on port `8080`. `wellbeing360_session` cookies are
 compatible with the existing Next.js signer; bearer authorization is also
 accepted. Use `FRONTEND_URL` for one or more comma-separated CORS origins.
+
+`POST /api/auth/register` accepts `fullName`, `email`, and `password`, creates a
+student account, and returns the same user and token fields as login. Email is
+trimmed and lowercased, and passwords must contain at least eight characters.
+An existing email returns `409` with an explanatory `message`.

@@ -137,6 +137,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
     ) throws ServletException, IOException {
         String path = request.getRequestURI();
         boolean authEntryPoint = "/api/auth/login".equals(path)
+                || "/api/auth/register".equals(path)
                 || "/api/auth/logout".equals(path);
         if (path.startsWith("/api/")
                 && !authEntryPoint

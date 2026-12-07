@@ -35,8 +35,20 @@ public class User {
 
     protected User() {}
 
+    public User(String id, String email, String fullName, String passwordHash, Role role,
+                LocalDateTime createdAt, LocalDateTime updatedAt) {
+        this.id = id;
+        this.email = email;
+        this.fullName = fullName;
+        this.passwordHash = passwordHash;
+        this.role = role;
+        this.createdAt = createdAt;
+        this.updatedAt = updatedAt;
+    }
+
     public String getId() { return id; }
     public String getEmail() { return email; }
+    public String getFullName() { return fullName; }
     public String getPasswordHash() { return passwordHash; }
     public Role getRole() { return role; }
     public String getPseudonymToken() { return pseudonymToken; }

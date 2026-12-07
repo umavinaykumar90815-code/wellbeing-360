@@ -36,6 +36,8 @@ const pathForRole = (role: UserRole) => {
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -50,23 +52,55 @@ export default function LoginPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setBusy(true);
     setError("");
 
-    try {
-      const result = await javaFetch<LoginResponse>("/api/auth/login", {
-        method: "POST",
-        body: JSON.stringify({ email, password }),
-        authenticated: false,
-      });
-      if (!result.token) throw new Error("Sign-in response did not include a session token.");
-      window.sessionStorage.setItem(SESSION_TOKEN_KEY, result.token);
-      navigate(pathForRole(result.role), { replace: true });
-    } catch (loginError) {
+    if (mode === "register" && !fullName.trim()) {
+      setError("Enter your full name.");
+      return;
+    }
+    if (!email.trim()) {
+      setError("Enter your email address.");
+      return;
+    }
+    if (!password || (mode === "register" && password.length < 8)) {
       setError(
-        loginError instanceof Error
-          ? loginError.message
-          : "Unable to sign in. Please try again.",
+        mode === "register"
+          ? "Your password must be at least 8 characters."
+          : "Enter your password.",
+      );
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const registering = mode === "register";
+      const result = await javaFetch<LoginResponse>(
+        registering ? "/api/auth/register" : "/api/auth/login",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            ...(registering ? { fullName: fullName.trim() } : {}),
+            email: email.trim(),
+            password,
+          }),
+          authenticated: false,
+        },
+      );
+      if (!result.token) {
+        throw new Error("Authentication response did not include a session token.");
+      }
+      window.sessionStorage.setItem(SESSION_TOKEN_KEY, result.token);
+      navigate(
+        registering ? "/student" : pathForRole(result.role),
+        { replace: true },
+      );
+    } catch (authError) {
+      setError(
+        authError instanceof Error
+          ? authError.message
+          : `Unable to ${
+              mode === "register" ? "create your account" : "sign in"
+            }. Please try again.`,
       );
       setBusy(false);
     }
@@ -122,12 +156,52 @@ export default function LoginPage() {
             </div>
 
             <div>
-              <p className="text-sm font-semibold text-emerald-800">Welcome back</p>
+              <div className="mb-6 grid grid-cols-2 rounded-2xl bg-slate-100 p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("login");
+                    setError("");
+                  }}
+                  aria-pressed={mode === "login"}
+                  className={`rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                    mode === "login"
+                      ? "bg-white text-emerald-900 shadow-sm"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  Sign In
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("register");
+                    setError("");
+                  }}
+                  aria-pressed={mode === "register"}
+                  className={`rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                    mode === "register"
+                      ? "bg-white text-emerald-900 shadow-sm"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  New User Registration
+                </button>
+              </div>
+              <p className="text-sm font-semibold text-emerald-800">
+                {mode === "register"
+                  ? "Join your campus community"
+                  : "Welcome back"}
+              </p>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">
-                Sign in to your account
+                {mode === "register"
+                  ? "Create your account"
+                  : "Sign in to your account"}
               </h2>
               <p className="mt-3 text-sm leading-6 text-slate-500">
-                Use your campus pilot account to continue.
+                {mode === "register"
+                  ? "Create a student account to get started."
+                  : "Use your campus pilot account to continue."}
               </p>
             </div>
 
@@ -141,6 +215,27 @@ export default function LoginPage() {
             )}
 
             <form onSubmit={handleSubmit} className="mt-7 space-y-5">
+              {mode === "register" && (
+                <div>
+                  <label
+                    htmlFor="fullName"
+                    className="mb-2 block text-sm font-semibold text-slate-700"
+                  >
+                    Full Name
+                  </label>
+                  <input
+                    id="fullName"
+                    name="fullName"
+                    type="text"
+                    autoComplete="name"
+                    required
+                    value={fullName}
+                    onChange={(event) => setFullName(event.target.value)}
+                    placeholder="Your full name"
+                    className="w-full rounded-2xl border border-slate-200 bg-[#fbfcfa] px-4 py-3.5 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-emerald-700 focus:ring-4 focus:ring-emerald-700/10"
+                  />
+                </div>
+              )}
               <div>
                 <label htmlFor="email" className="mb-2 block text-sm font-semibold text-slate-700">
                   Campus email
@@ -149,7 +244,7 @@ export default function LoginPage() {
                   id="email"
                   name="email"
                   type="email"
-                  autoComplete="username"
+                  autoComplete="email"
                   required
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
@@ -167,8 +262,11 @@ export default function LoginPage() {
                     id="password"
                     name="password"
                     type={showPassword ? "text" : "password"}
-                    autoComplete="current-password"
+                    autoComplete={
+                      mode === "register" ? "new-password" : "current-password"
+                    }
                     required
+                    minLength={mode === "register" ? 8 : undefined}
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     className="w-full rounded-2xl border border-slate-200 bg-[#fbfcfa] px-4 py-3.5 pr-12 text-sm text-slate-950 outline-none transition focus:border-emerald-700 focus:ring-4 focus:ring-emerald-700/10"
@@ -189,42 +287,59 @@ export default function LoginPage() {
                 disabled={busy}
                 className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-800 px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-900 focus:outline-none focus:ring-4 focus:ring-emerald-700/20 disabled:cursor-wait disabled:opacity-60"
               >
-                {busy ? "Signing in…" : "Sign In"}
+                {busy
+                  ? mode === "register"
+                    ? "Creating account…"
+                    : "Signing in…"
+                  : mode === "register"
+                    ? "Create Account"
+                    : "Sign In"}
                 {!busy && <ArrowRight size={17} />}
               </button>
             </form>
 
-            <details className="group mt-7 rounded-2xl border border-emerald-950/10 bg-[#f8faf5]">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 text-sm font-semibold text-slate-700 [&::-webkit-details-marker]:hidden">
-                <span className="flex items-center gap-2">
-                  <KeyRound size={17} className="text-emerald-800" />
-                  Pilot Demo Accounts
-                </span>
-                <span aria-hidden="true" className="text-lg text-slate-400 transition group-open:rotate-45">
-                  +
-                </span>
-              </summary>
-              <div className="space-y-2 border-t border-emerald-950/10 px-4 py-4">
-                <p className="mb-3 text-xs leading-5 text-slate-500">
-                  Select an account to fill the sign-in form. Demo password:
-                  <span className="ml-1 font-mono font-semibold text-slate-700">Pilot@2026</span>
-                </p>
-                {demoAccounts.map((account) => (
-                  <button
-                    key={account.email}
-                    type="button"
-                    onClick={() => fillDemoAccount(account.email)}
-                    className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-left transition hover:border-emerald-300 hover:bg-emerald-50/50"
+            {mode === "login" && (
+              <details className="group mt-7 rounded-2xl border border-emerald-950/10 bg-[#f8faf5]">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-4 text-sm font-semibold text-slate-700 [&::-webkit-details-marker]:hidden">
+                  <span className="flex items-center gap-2">
+                    <KeyRound size={17} className="text-emerald-800" />
+                    Pilot Demo Accounts
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="text-lg text-slate-400 transition group-open:rotate-45"
                   >
-                    <span>
-                      <span className="block text-xs font-bold text-slate-700">{account.role}</span>
-                      <span className="mt-0.5 block text-xs text-slate-500">{account.email}</span>
+                    +
+                  </span>
+                </summary>
+                <div className="space-y-2 border-t border-emerald-950/10 px-4 py-4">
+                  <p className="mb-3 text-xs leading-5 text-slate-500">
+                    Select an account to fill the sign-in form. Demo password:
+                    <span className="ml-1 font-mono font-semibold text-slate-700">
+                      Pilot@2026
                     </span>
-                    <LockKeyhole size={15} className="text-slate-400" />
-                  </button>
-                ))}
-              </div>
-            </details>
+                  </p>
+                  {demoAccounts.map((account) => (
+                    <button
+                      key={account.email}
+                      type="button"
+                      onClick={() => fillDemoAccount(account.email)}
+                      className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-left transition hover:border-emerald-300 hover:bg-emerald-50/50"
+                    >
+                      <span>
+                        <span className="block text-xs font-bold text-slate-700">
+                          {account.role}
+                        </span>
+                        <span className="mt-0.5 block text-xs text-slate-500">
+                          {account.email}
+                        </span>
+                      </span>
+                      <LockKeyhole size={15} className="text-slate-400" />
+                    </button>
+                  ))}
+                </div>
+              </details>
+            )}
 
             <p className="mt-8 text-center text-xs leading-5 text-slate-400">
               This portal supports wellbeing activities and resources; it is
