@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 import { createSessionCookie } from "@/lib/auth";
+import { ensureSingleAdminSeeded } from "@/lib/admin-auth";
 import { prisma } from "@/lib/prisma";
 import { loginSchema } from "@/lib/validators";
 
@@ -30,6 +31,13 @@ export async function POST(request: Request) {
   let user;
 
   try {
+    if (
+      result.data.email ===
+      (process.env.ADMIN_EMAIL || "umavinaykumar90815@gmail.com").toLowerCase()
+    ) {
+      await ensureSingleAdminSeeded();
+    }
+
     user = await prisma.user.findUnique({
       where: { email: result.data.email },
       select: {
@@ -42,7 +50,7 @@ export async function POST(request: Request) {
       },
     });
   } catch {
-    console.error("[auth/login] Database query failed.");
+    console.error("[auth/login] Database operation failed.");
     return NextResponse.json(
       { error: "Database connection failed. Please retry in a moment." },
       { status: 503, headers: NO_STORE_HEADERS },
