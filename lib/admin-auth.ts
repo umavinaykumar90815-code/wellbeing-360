@@ -19,7 +19,7 @@ export async function ensureSingleAdminSeeded() {
         email: "umavinaykumar90815@gmail.com",
         fullName: "Administrator",
         passwordHash,
-        role: Role.ADMIN,
+        role: "ADMIN",
         active: true,
       },
     });

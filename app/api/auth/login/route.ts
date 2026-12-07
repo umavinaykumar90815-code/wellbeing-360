@@ -49,7 +49,8 @@ export async function POST(request: Request) {
         active: true,
       },
     });
-  } catch {
+  } catch (err) {
+    console.error("Admin seed error:", err);
     console.error("[auth/login] Database operation failed.");
     return NextResponse.json(
       { error: "Database connection failed. Please retry in a moment." },
